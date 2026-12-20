@@ -4,11 +4,9 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-> **Development · 0.29-RoundTrip** tests [delivery of the error reply](diagnostics/README.md#029-roundtrip) through the same private port. The new test folder is `/s29`. The G4 verified the installation. The iBook G3 run is pending.
+**Latest hardware result · 0.29-RoundTrip passed on an 800 MHz iBook G3**
 
-**Latest hardware result · 0.28-Reply passed on an 800 MHz iBook G3**
-
-A diagnostic copy of `launchd` called the [private Mach handler](diagnostics/README.md#028-reply). The handler rejected the test message as expected and built a 36-byte error reply in memory. The test checked its contents without sending it. The supervisor recorded the expected stop at `0x00007ad4`.
+A diagnostic copy of `launchd` sent a test request and received the handler’s 36-byte error reply through the [same private Mach port](diagnostics/README.md#029-roundtrip). The diagnostic verified the reply, found the queue empty and reached the expected stop at `0x00007ad8`. The entire exchange took place inside one process.
 
 The iBook can run an interactive Bash console. A full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
 

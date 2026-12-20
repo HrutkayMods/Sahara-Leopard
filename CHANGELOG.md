@@ -2,6 +2,19 @@
 
 These are milestones from an 800 MHz iBook G3 running the Sahara Leopard test volume. They describe the paths exercised on this machine. Other G3 models remain unverified.
 
+## 0.29-RoundTrip · Passed
+
+The G4 verified all 51 edits twice. The iBook ran `/s29/launchd-checkpoint` as PID 2 under the Sahara supervisor. The [private round trip](diagnostics/README.md#029-roundtrip) checked the received reply’s size, port, ID `0x538a`, return code `-303` and header. A third receive timed out on the empty queue and both worker checks passed. The diagnostic set the reply destination itself. It did not start services.
+
+| Field | Observed |
+| --- | --- |
+| Fault PC and exception subcode | `0x00007ad8` |
+| SRR1 | `0x0008f030` |
+| Link register | `0x0000a1d4` |
+| Exception code | `0x00000002` |
+| Raw wait status | `0x00000004` |
+| Final line | `Sahara Leopard: supervisor finished` |
+
 ## 0.28-Reply · Passed
 
 The G4 verified all 38 edits twice. The iBook ran `/Sahara28/launchd-checkpoint` as PID 2 under the Sahara supervisor. The [private handler](diagnostics/README.md#028-reply) returned false for message ID `0x5326`. Its in-memory reply had the expected size of 36 bytes, ID `0x538a`, return code `-303` and no destination. The empty-queue timeout and both worker checks also passed. This test did not send the reply or start services.

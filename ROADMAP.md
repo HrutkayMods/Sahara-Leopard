@@ -2,7 +2,7 @@
 
 ## Next experiment
 
-Send the validated error reply through a private Mach port and check the received fields. Keep the read-only root, bounded waits and service guards.
+Give the request its own private reply port. Verify that the handler uses the return address from the request and that the reply arrives on the second port. Keep the read-only root, bounded waits and service guards.
 
 ## From the console to a desktop
 

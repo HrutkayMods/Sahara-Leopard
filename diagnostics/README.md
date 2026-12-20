@@ -126,7 +126,7 @@ The installer confirmed the copies in `/Sahara28`. The iBook reported `0x00007ad
 
 ## 0.29-RoundTrip
 
-**G4 installation passed. The iBook G3 run is pending.** The [builder](prepare_roundtrip.py) reads the verified 0.28 checkpoint from `/Sahara28`. The [51 edits](plan_29.py) extend the rejection test. The [G3 shell checks](checks_29.sh) use the shorter folder name `/s29` and still require a read-only HFS root and PID 2 under PID 1.
+**Passed on the 800 MHz iBook G3.** The [builder](prepare_roundtrip.py) reads the verified 0.28 checkpoint from `/Sahara28`. The [51 edits](plan_29.py) extend the rejection test. The [G3 shell checks](checks_29.sh) use the shorter folder name `/s29` and still require a read-only HFS root and PID 2 under PID 1.
 
 1. Receive the original 24-byte request and validate the handler’s error reply in memory as in 0.28.
 2. Set the destination to the original private port and send the 36-byte reply. Check its size, local port, ID `0x538a`, code `-303`, null remote port and clear complex bit on receipt.
@@ -150,4 +150,4 @@ The G4 verified all ten overlay libraries, the 0.28 inputs and the mount helpers
 
 `5cb08a30c54c6abed62106f7de8810aca23fc482aa408d6576578ac691ba2574`
 
-The installer confirmed the copies in `/s29`. The private round trip still needs to run on the iBook. The target fault PC and exception subcode are both `0x00007ad8`.
+The installer confirmed the copies in `/s29`. On the iBook the fault PC and exception subcode both matched `0x00007ad8`. The raw wait status was `4` and the supervisor finished. See the [hardware log](../CHANGELOG.md#029-roundtrip--passed) for register values.
