@@ -2,6 +2,8 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
+> **Development branch · 0.26-Loop is awaiting an iBook run.** The next test sends a message to a port owned by the diagnostic process. See the [loopback test plan](diagnostics/README.md#026-loop) or return to [main](https://github.com/HrutkayMods/Sahara-Leopard/tree/main) for confirmed results.
+
 **Latest hardware result · 0.25a-Private**
 
 An 800 MHz iBook G3 reached the private manager and receive-buffer checkpoint in a diagnostic copy of `launchd`. The test stopped at the expected address, `0x00007ac8`. “Private” refers to the isolated manager used by this test.
