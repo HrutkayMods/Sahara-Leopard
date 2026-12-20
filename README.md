@@ -1,20 +1,17 @@
-
 # Sahara Leopard
 
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-**Latest hardware result · 0.30-ReplyPort passed on an 800 MHz iBook G3**
+**Latest hardware result · 0.31-Series passed on an 800 MHz iBook G3**
 
-A diagnostic copy of `launchd` sent a request with a [separate private reply port](diagnostics/README.md#030-replyport). The handler used that return address, and the diagnostic received the expected 36-byte error reply on the second port. The supervisor recorded the intended stop at `0x00007adc`. Both ports belonged to one process.
+A diagnostic copy of `launchd` completed [16 consecutive Mach exchanges](diagnostics/README.md#031-series) in one process. Each request had a distinct ID. The diagnostic checked every reply, confirmed that both queues were empty and reached the intended stop at `0x00007ae0`.
 
-The iBook can run an interactive Bash console. A full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
-
-**In development · [0.31-Series](diagnostics/README.md#031-series)** tests whether the same two ports can handle 16 consecutive requests with distinct IDs. G4 preparation and iBook testing are pending.
+The iBook can run an interactive Bash console. Full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
 
 ## What runs on the iBook?
 
-A small Sahara supervisor runs as PID 1 and starts a diagnostic shell. For the latest tests, a copy of Leopard's `launchd` takes over that shell as PID 2. The supervisor records where execution stops. This lets us test one part of startup at a time while the test volume stays read-only on the G3.
+A small Sahara supervisor runs as PID 1 and starts a diagnostic shell. In 0.31, a copy of Leopard's `launchd` takes over that shell as PID 2. The supervisor records where execution stops. This lets us test one part of startup at a time while the test volume stays read-only on the G3.
 
 The diagnostic deliberately triggers an exception when it reaches a checkpoint. The address at the top of the screen is the target. The **Fault PC (SRR0)** near the bottom is the actual result. [See the hardware log](CHANGELOG.md) for a case where those addresses differed.
 

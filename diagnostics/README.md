@@ -183,7 +183,7 @@ The installer confirmed the copies in `/s30`. On the iBook the fault PC and exce
 
 ## 0.31-Series
 
-**Awaiting G4 preparation and iBook testing.** The [builder](prepare_series.py) requires the verified 0.30 checkpoint in `/s30` and applies [25 edits](plan_31.py) to a copy. The [shell checks](c_31.sh) require a read-only HFS root and PID 2 under the supervisor.
+**Passed on the 800 MHz iBook G3.** The [builder](prepare_series.py) requires the verified 0.30 checkpoint in `/s30` and applies [25 edits](plan_31.py) to a copy. The [shell checks](c_31.sh) require a read-only HFS root and PID 2 under the supervisor.
 
 1. Reuse one request port and one separate reply port for 16 exchanges in the same process. Increment the request ID from `0x5326` through `0x5335`. Advance only after validating each reply.
 2. Require a 36-byte rejection with code `-303` and the request ID plus 100 (decimal), both before sending the reply and after receiving it. A reply from an earlier exchange has the wrong ID.
@@ -201,3 +201,11 @@ The installer confirmed the copies in `/s30`. On the iBook the fault PC and exce
 | `0x0000a2b0` | Message received during either final queue check. |
 
 Offline checks traced 1,204 addresses and 1,409 call states with the same 25 imports. An instruction simulation using modeled Mach calls covered four successful paths and 102 failure cases. The [source tests](test_series.py) check the plan, inherited guards and shell commands.
+
+### 0.31 G4 preparation and iBook run
+
+Preparation and verification each traced 1,204 addresses and 1,409 call states. Both produced the same SHA-256 for the 0.31 checkpoint.
+
+`6f2f1689ff3ac0ef9d3332a3371f92d8d7c4cbdb549360a933047788ddffad7a`
+
+The iBook loaded `/s31/launchd-checkpoint`. The actual fault PC and exception subcode matched `0x00007ae0`. The raw wait status was `4` and the supervisor finished. See the [hardware log](../CHANGELOG.md#031-series--passed) for the register values.

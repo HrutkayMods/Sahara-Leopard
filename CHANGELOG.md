@@ -2,6 +2,19 @@
 
 These are milestones from an 800 MHz iBook G3 running the Sahara Leopard test volume. They describe the paths exercised on this machine. Other G3 models remain unverified.
 
+## 0.31-Series · Passed
+
+The G4 verified all 25 edits twice. On the iBook, `/s31/launchd-checkpoint` ran as PID 2 and completed [16 exchanges](diagnostics/README.md#031-series) over two private ports in the same process. The handler rejected each unknown request with code `-303`. The diagnostic matched every reply to its request, checked both queues for leftover messages and verified both worker markers. Service dispatch stayed disabled.
+
+| Field | Observed |
+| --- | --- |
+| Fault PC and exception subcode | `0x00007ae0` |
+| SRR1 | `0x0008f030` |
+| Link register | `0x0000a1d4` |
+| Exception code | `0x00000002` |
+| Raw wait status | `0x00000004` |
+| Final line | `Sahara Leopard: supervisor finished` |
+
 ## 0.30-ReplyPort · Passed
 
 The G4 verified all 31 edits twice. The iBook ran `/s30/launchd-checkpoint` as PID 2 under the Sahara supervisor. The [two-port test](diagnostics/README.md#030-replyport) checked that the handler used the return address from the request. The diagnostic received the expected rejection on the separate reply port, checked the request queue timeout and verified both worker markers. Service dispatch stayed disabled.

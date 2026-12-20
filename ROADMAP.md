@@ -2,7 +2,7 @@
 
 ## Next experiment
 
-Reuse the same two ports for 16 consecutive exchanges with different message IDs. Match each reply to its request and check both queues for leftover messages. Keep the read-only root, bounded waits and service guards.
+Test one Mach request and reply between a parent and a child process. Use a standalone program under the existing supervisor, keep the root read-only and require both processes to exit cleanly. This isolates port inheritance and reply delivery before testing a separate client against the `launchd` diagnostic.
 
 ## From the console to a desktop
 
