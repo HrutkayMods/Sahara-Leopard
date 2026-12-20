@@ -61,7 +61,7 @@ The actual fault PC and exception subcode were both `0x00007acc`. The supervisor
 
 ## 0.27-Route
 
-**G4 installation passed. The iBook G3 run is pending.** The [builder](prepare_route.py) requires the exact G4-verified 0.26 binary above. The [24 edits](plan_27.py) add a handler lookup to the private loopback experiment. The [mount checks](checks_27.sh) continue to require a read-only HFS root and PID 2 under PID 1.
+**Passed on the 800 MHz iBook G3.** The [builder](prepare_route.py) requires the exact G4-verified 0.26 binary above. The [24 edits](plan_27.py) add a handler lookup to the private loopback experiment. The [mount checks](checks_27.sh) continue to require a read-only HFS root and PID 2 under PID 1.
 
 The registration code at `0x8d78` through `0x8d84` associates the port with `0x93a0`. After checking the received header, the diagnostic calculates the slot from the local port name, checks the table pointer and allocation length, and reads the slot. It requires the expected handler address. The callback site at `0xa304` remains disabled. A second receive must time out and both worker markers must be present.
 
@@ -83,4 +83,4 @@ The G4 verified all ten overlay libraries, the 0.26 inputs and the mount helpers
 
 `ab5a1f43b3273ffe8f192e38338f4494c54c75207244ef1a3ac89a38731281b8`
 
-The installer confirmed that the new copies were in place. The next check is the handler lookup on the iBook G3. Record the actual fault PC, exception subcode, raw wait status and supervisor result from the bottom of the screen.
+The installer confirmed that the new copies were in place. On the iBook, the fault PC and exception subcode both matched `0x00007ad0`. Raw wait status was `4` and the supervisor finished. See the [hardware log](../CHANGELOG.md#027-route--passed) for register values.

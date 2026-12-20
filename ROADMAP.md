@@ -2,7 +2,7 @@
 
 ## Next experiment
 
-Check whether the private port from 0.26 resolves to its expected handler in the diagnostic process. Validate the table bounds and the handler address before calling any service code. Keep the root read-only, retain the empty receive timeout and require both worker markers.
+Test how the private handler responds to a fixed unknown message ID. Inspect its reply in memory, keep service calls disabled and retain the read-only root, empty receive timeout and both worker checks.
 
 ## From the console to a desktop
 

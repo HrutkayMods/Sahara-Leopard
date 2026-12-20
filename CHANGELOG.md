@@ -2,6 +2,19 @@
 
 These are milestones from an 800 MHz iBook G3 running the Sahara Leopard test volume. They describe the paths exercised on this machine. Other G3 models remain unverified.
 
+## 0.27-Route · Passed
+
+The G4 verified all 24 edits twice. On the iBook, `/Sahara27/launchd-checkpoint` ran as PID 2 under the existing supervisor. The [lookup test](diagnostics/README.md#027-route) found the registered handler at `0x93a0` within the bounds of the private port table. The handler call remained disabled.
+
+| Field | Observed |
+| --- | --- |
+| Fault PC and exception subcode | `0x00007ad0` |
+| SRR1 | `0x0008f030` |
+| Link register | `0x0000a1d4` |
+| Exception code | `0x00000002` |
+| Raw wait status | `0x00000004` |
+| Final line | `Sahara Leopard: supervisor finished` |
+
 ## 0.26-Loop · Passed
 
 The G4 verified the 68 planned edits and installed the diagnostic copies. On the iBook, `/Sahara26/launchd-checkpoint` ran as PID 2 under the existing supervisor. The final console lines matched the 0.26 target.
