@@ -4,7 +4,7 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-> **Development · 0.30-ReplyPort** tests a [separate private reply port](diagnostics/README.md#030-replyport). Hardware tests are pending.
+> **Development · 0.30-ReplyPort** tests a [separate private reply port](diagnostics/README.md#030-replyport). The G4 verified the installation. The iBook G3 run is pending.
 
 **Latest hardware result · 0.29-RoundTrip passed on an 800 MHz iBook G3**
 
