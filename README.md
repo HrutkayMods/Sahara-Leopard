@@ -1,4 +1,7 @@
+
 # Sahara Leopard
+
+<img width="1920" height="1080" alt="Sahara-Leopard-iBook-G3-1080p" src="https://github.com/user-attachments/assets/7d174604-2764-4a6f-9cb7-0a5a3f22895e" />
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
