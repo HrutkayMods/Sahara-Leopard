@@ -4,7 +4,7 @@ The lab uses a G4 booted from its own disk to prepare copies on a separate FireW
 
 ## G3 test folders
 
-Starting with 0.29, use a lowercase `s` followed by the stage number for the folder on the test volume. For example, the G3 shell command for 0.29 will be `source /s29/checks.sh`. Use the same short path in the installer, library search path, executable path and test instructions.
+Starting with 0.29, use a lowercase `s` followed by the stage number for the folder on the test volume. For example, the G3 shell command for 0.29 is `source /s29/checks.sh`. Use the same short path in the installer, library search path, executable path and test instructions.
 
 Leave earlier folders in place. The installed 0.28 test still uses `source /Sahara28/checks.sh`.
 
@@ -116,3 +116,23 @@ The G4 verified all ten overlay libraries, the 0.27 inputs and the mount helpers
 `427c3f282ecdd3eb6378655edda76dbc960cde71770e492821a60d1ca8b0f383`
 
 The installer confirmed the copies in `/Sahara28`. The iBook reported `0x00007ad4` for both the fault PC and exception subcode, raw wait status `4` and supervisor completion. See the [hardware log](../CHANGELOG.md#028-reply--passed) for the register values.
+
+## 0.29-RoundTrip
+
+**Awaiting hardware tests.** The [builder](prepare_roundtrip.py) reads the verified 0.28 checkpoint from `/Sahara28`. The [51 edits](plan_29.py) extend the rejection test. The [G3 shell checks](checks_29.sh) use the shorter folder name `/s29` and still require a read-only HFS root and PID 2 under PID 1.
+
+1. Receive the original 24-byte request and validate the handler’s error reply in memory as in 0.28.
+2. Set the destination to the original private port and send the 36-byte reply. Check its size, local port, ID `0x538a`, code `-303`, null remote port and clear complex bit on receipt.
+3. Require the next receive to time out and both worker markers to be present. The same process sends and receives both messages. Recognized service paths remain disabled.
+
+| Fault PC | Interpretation |
+| --- | --- |
+| `0x00007ad8` | 0.29 target. Verify the matching subcode, wait status 4 and supervisor completion. |
+| `0x00007ad4` | Previous target. Check the loaded path. |
+| `0xa1ac`, `0xa3bc` | Request or reply send failed, respectively |
+| `0xa21c`, `0xa2b0` | Premature timeout or unexpected third message |
+| `0xa260`, `0xa264` | Received reply size or destination mismatch |
+| `0xa268`, `0xa26c` | Received reply ID or return code mismatch |
+| `0xa19c`, `0xa1a0` | Unexpected remote port or complex bit in received reply |
+
+The public suites passed 53 tests. A separate lab simulation with modeled Mach calls passed four positive and 33 negative cases. The G4 and iBook results remain open.

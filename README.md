@@ -4,6 +4,8 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
+> **Development · 0.29-RoundTrip** tests [delivery of the error reply](diagnostics/README.md#029-roundtrip) through the same private port. The new test folder is `/s29`. Hardware tests are pending.
+
 **Latest hardware result · 0.28-Reply passed on an 800 MHz iBook G3**
 
 A diagnostic copy of `launchd` called the [private Mach handler](diagnostics/README.md#028-reply). The handler rejected the test message as expected and built a 36-byte error reply in memory. The test checked its contents without sending it. The supervisor recorded the expected stop at `0x00007ad4`.
