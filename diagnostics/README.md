@@ -61,7 +61,7 @@ The actual fault PC and exception subcode were both `0x00007acc`. The supervisor
 
 ## 0.27-Route
 
-**Awaiting hardware validation.** The [builder](prepare_route.py) requires the exact G4-verified 0.26 binary above. The [24 edits](plan_27.py) add a handler lookup to the private loopback experiment. The [mount checks](checks_27.sh) continue to require a read-only HFS root and PID 2 under PID 1.
+**G4 installation passed. The iBook G3 run is pending.** The [builder](prepare_route.py) requires the exact G4-verified 0.26 binary above. The [24 edits](plan_27.py) add a handler lookup to the private loopback experiment. The [mount checks](checks_27.sh) continue to require a read-only HFS root and PID 2 under PID 1.
 
 The registration code at `0x8d78` through `0x8d84` associates the port with `0x93a0`. After checking the received header, the diagnostic calculates the slot from the local port name, checks the table pointer and allocation length, and reads the slot. It requires the expected handler address. The callback site at `0xa304` remains disabled. A second receive must time out and both worker markers must be present.
 
@@ -75,4 +75,12 @@ The registration code at `0x8d78` through `0x8d84` associates the port with `0x9
 | `0x0000a258` | Empty slot |
 | `0x0000a25c` | Unexpected handler address |
 
-The other 0.26 failure stops still apply. The two offline suites passed 42 tests. A separate simulation with modeled Mach responses passed four positive and sixteen negative cases. Actual G4 preparation and iBook behavior remain unverified.
+The other 0.26 failure stops still apply. The two offline suites passed 42 tests. A separate simulation with modeled Mach responses passed four positive and sixteen negative cases.
+
+### 0.27 G4 preparation and installation · Passed
+
+The G4 verified all ten overlay libraries, the 0.26 inputs and the mount helpers. Preparation and verification each matched all 24 edits in the route plan. Both passes reported the same SHA-256 for the checkpoint executable.
+
+`ab5a1f43b3273ffe8f192e38338f4494c54c75207244ef1a3ac89a38731281b8`
+
+The installer confirmed that the new copies were in place. The next check is the handler lookup on the iBook G3. Record the actual fault PC, exception subcode, raw wait status and supervisor result from the bottom of the screen.
