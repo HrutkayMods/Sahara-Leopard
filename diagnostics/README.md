@@ -42,3 +42,11 @@ The new target is **`0x00007acc`**. The old `0x00007ac8` stop does not qualify. 
 | `0xa2b0` | Unexpected second message |
 | `0xa2b4` / `0xa2b8` / `0xa2bc` | Size, port or ID mismatch, respectively |
 | `0x7ac0` | Worker marker wait expired |
+
+### Offline validation for 0.26
+
+- All 38 tests in the two repository suites passed, including the read-only mount checks.
+- A separate PowerPC simulation exercised four successful scenarios and eleven failure cases against both the lab build plan and the public source. The simulation used modeled Mach results.
+- The lab archive passed its integrity check. Its edit plan and shell checks match the public files byte for byte. The published builder uses shared helpers and a versioned plan import.
+
+**Next hardware check** — Record the G4 preparation result, then the iBook's actual fault PC, exception subcode, raw wait status and supervisor result. The target PC and subcode are both `0x00007acc`. The expected raw wait status is `0x00000004`. Hardware validation remains pending.
