@@ -4,6 +4,8 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
+> **Development · 0.28-Reply** tests whether the private handler [rejects an unknown message](diagnostics/README.md#028-reply) and constructs the expected reply in memory. Hardware tests are pending.
+
 **Latest hardware result · 0.27-Route passed on an 800 MHz iBook G3**
 
 A diagnostic copy of `launchd` received its own private Mach message and [found the expected handler](diagnostics/README.md#027-route) at `0x93a0`. The test stopped short of calling it. A second receive timed out on the empty queue, both worker checks passed and the supervisor recorded the expected stop at `0x00007ad0`.

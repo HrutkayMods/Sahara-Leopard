@@ -84,3 +84,21 @@ The G4 verified all ten overlay libraries, the 0.26 inputs and the mount helpers
 `ab5a1f43b3273ffe8f192e38338f4494c54c75207244ef1a3ac89a38731281b8`
 
 The installer confirmed that the new copies were in place. On the iBook, the fault PC and exception subcode both matched `0x00007ad0`. Raw wait status was `4` and the supervisor finished. See the [hardware log](../CHANGELOG.md#027-route--passed) for register values.
+
+## 0.28-Reply
+
+**Awaiting hardware tests.** The [builder](prepare_reply.py) uses the verified 0.27 executable. The [38 edits](plan_28.py) test the private handler's response to the same deliberately unknown request ID, `0x5326`. The [shell checks](checks_28.sh) require a read-only HFS root and PID 2 under PID 1.
+
+After the lookup, the test checks for a simple request with no reply port. It calls the fixed handler at `0x93a0` directly. Five guards stop the paths for recognized requests. The handler must return false and construct a 36-byte reply with ID `0x538a`, return code `-303` and no destination. The test inspects the reply in memory without sending it. The empty receive timeout and both worker markers are still required.
+
+| Fault PC | Interpretation |
+| --- | --- |
+| `0x00007ad4` | Target for 0.28. Verify the matching subcode, raw wait status 4 and supervisor completion. |
+| `0x00007ad0` | Previous 0.27 target. Verify the loaded path. |
+| `0xa3a0`, `0xa3a4` | Request has a reply port or the complex bit set, respectively |
+| `0x2090`, `0x6f10`, `0x665c`, `0x93c4`, `0x93f0` | Recognized request path blocked |
+| `0xa38c` | Handler unexpectedly accepted the request |
+| `0xa390`, `0xa394` | Unexpected reply size or ID, respectively |
+| `0xa398`, `0xa39c` | Unexpected return code or destination, respectively |
+
+The two public suites passed 47 tests. A separate lab simulation using the audited PowerPC instructions and modeled Mach responses passed four positive and 24 negative cases. Neither test establishes native behavior on the iBook.
