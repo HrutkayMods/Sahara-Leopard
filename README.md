@@ -4,6 +4,8 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
+> **Development · 0.27-Route** is awaiting a hardware run. It checks the private port's [handler lookup](diagnostics/README.md#027-route) without invoking the handler.
+
 **Latest hardware result · 0.26-Loop passed on an 800 MHz iBook G3**
 
 A diagnostic copy of `launchd` sent a Mach message to its own port, received it through the main port set and verified its size, destination and ID. A second receive timed out on the empty queue. Both worker checks passed and the supervisor recorded the expected stop at `0x00007acc`.

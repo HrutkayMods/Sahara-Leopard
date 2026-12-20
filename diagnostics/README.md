@@ -58,3 +58,21 @@ The G4 verified all ten overlay copies, the 0.25a inputs and the mount helpers. 
 ### iBook G3 · Passed
 
 The actual fault PC and exception subcode were both `0x00007acc`. The supervisor reported raw wait status `0x00000004` and finished. See the [hardware log](../CHANGELOG.md) for the complete result.
+
+## 0.27-Route
+
+**Awaiting hardware validation.** The [builder](prepare_route.py) requires the exact G4-verified 0.26 binary above. The [24 edits](plan_27.py) add a handler lookup to the private loopback experiment. The [mount checks](checks_27.sh) continue to require a read-only HFS root and PID 2 under PID 1.
+
+The registration code at `0x8d78` through `0x8d84` associates the port with `0x93a0`. After checking the received header, the diagnostic calculates the slot from the local port name, checks the table pointer and allocation length, and reads the slot. It requires the expected handler address. The callback site at `0xa304` remains disabled. A second receive must time out and both worker markers must be present.
+
+| Fault PC | Interpretation |
+| --- | --- |
+| `0x00007ad0` | Target for this build. Check for matching subcode, raw wait status 4 and supervisor completion. |
+| `0x00007acc` | Earlier 0.26 stop. Check the loaded path. |
+| `0x0000a3fc` | Receive flag missing |
+| `0x0000a250` | Null table pointer |
+| `0x0000a254` | Slot exceeds allocation |
+| `0x0000a258` | Empty slot |
+| `0x0000a25c` | Unexpected handler address |
+
+The other 0.26 failure stops still apply. The two offline suites passed 42 tests. A separate simulation with modeled Mach responses passed four positive and sixteen negative cases. Actual G4 preparation and iBook behavior remain unverified.

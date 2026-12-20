@@ -27,7 +27,7 @@ class Checkpoints(unittest.TestCase):
     def test_mount_gate(self):
         for script in HERE.glob('checks_*.sh'):
             stage = script.stem.split('_')[1]
-            self.assertIn(stage, ('25a', '26'))
+            self.assertIn(stage, ('25a', '26', '27'))
             # Only exercise the parser. Never call exec or a mount program.
             check = 'source "$1" && _sahara%s_mount_verify "$2"' % stage
             for mounts, expected in [
