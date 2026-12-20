@@ -25,9 +25,9 @@ class Checkpoints(unittest.TestCase):
         self.assertNotIn('_mach_msg', prepare_private.SAFE_IMPORTS)
 
     def test_mount_gate(self):
-        for script in HERE.glob('checks_*.sh'):
+        for script in sorted(HERE.glob('checks_*.sh')) + sorted(HERE.glob('c_*.sh')):
             stage = script.stem.split('_')[1]
-            self.assertIn(stage, ('25a', '26', '27', '28', '29'))
+            self.assertIn(stage, ('25a', '26', '27', '28', '29', '30'))
             # Only exercise the parser. Never call exec or a mount program.
             check = 'source "$1" && _sahara%s_mount_verify "$2"' % stage
             for mounts, expected in [

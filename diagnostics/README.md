@@ -151,3 +151,24 @@ The G4 verified all ten overlay libraries, the 0.28 inputs and the mount helpers
 `5cb08a30c54c6abed62106f7de8810aca23fc482aa408d6576578ac691ba2574`
 
 The installer confirmed the copies in `/s29`. On the iBook the fault PC and exception subcode both matched `0x00007ad8`. The raw wait status was `4` and the supervisor finished. See the [hardware log](../CHANGELOG.md#029-roundtrip--passed) for register values.
+
+## 0.30-ReplyPort
+
+**Awaiting hardware tests.** The [builder](prepare_replyport.py) requires the verified 0.29 checkpoint from `/s29`. The [31 edits](plan_30.py) test whether the handler can use a return address carried by the request. The [shell script](c_30.sh) installs as `/s30/c.sh` and requires `s30 acc` in the PID 2 shell under the supervisor. The HFS root must remain read-only.
+
+1. Allocate a second private receive right and require a nonzero name distinct from the request port. Send the 24-byte request with the reply port in its local field.
+2. Check the received return address and the handler's reply destination against that new port. Require the expected send disposition before sending the handler's 36-byte reply unchanged.
+3. Receive directly on the reply port. Check the local port, simple header, size, ID `0x538a` and code `-303`. Return to the request port set for the empty-queue timeout. Both worker checks must still pass.
+
+Both ports belong to the same process. This test leaves recognized service paths disabled.
+
+| Fault PC | Interpretation |
+| --- | --- |
+| `0x00007adc` | 0.30 target. Check the matching subcode, raw wait status 4 and supervisor completion. |
+| `0x00007ad8` | Previous target. Check the loaded path. |
+| `0xa090`, `0xa080`, `0xa098` | Allocation failed, buffer failure or null port, or duplicate port name, respectively |
+| `0xa3a0`, `0xa39c`, `0xa264` | Wrong port on the received request, generated reply or received reply, respectively |
+| `0xa09c` | Handler reply header bits differ from 17 |
+| `0xa3bc`, `0xa21c` | Reply send failed or a receive timed out early |
+
+The public suites passed 59 tests. A separate simulation of the audited instructions with modeled Mach calls passed four positive and 39 negative cases. The actual port names and disposition delivered by Leopard remain hardware checks.

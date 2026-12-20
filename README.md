@@ -4,6 +4,8 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
+> **Development · 0.30-ReplyPort** tests a [separate private reply port](diagnostics/README.md#030-replyport). Hardware tests are pending.
+
 **Latest hardware result · 0.29-RoundTrip passed on an 800 MHz iBook G3**
 
 A diagnostic copy of `launchd` sent a test request and received the handler’s 36-byte error reply through the [same private Mach port](diagnostics/README.md#029-roundtrip). The diagnostic verified the reply, found the queue empty and reached the expected stop at `0x00007ad8`. The entire exchange took place inside one process.
