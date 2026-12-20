@@ -6,11 +6,11 @@ The lab uses a G4 booted from its own disk to prepare copies on a separate FireW
 
 Use a lowercase `s` followed by the stage number for test folders from 0.29 onward. Starting with 0.30, name the G3 shell script `c.sh` in the package, installer, verification checks and test instructions.
 
-From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. For 0.30, enter these commands separately.
+From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. For 0.31, enter these commands separately.
 
 ```sh
-source /s30/c.sh
-s30 acc
+source /s31/c.sh
+s31 acc
 ```
 
 Leave existing installations unchanged. For 0.29 use `source /s29/checks.sh` followed by `s29 accepted`. For 0.28 use `source /Sahara28/checks.sh`.
@@ -180,3 +180,24 @@ The G4 verified all ten overlay libraries, the 0.29 inputs and the mount helpers
 `ed9d0afd02e917777da9e3b1ef0f8a8fd548373a9573c23fa1fd29209d3f2a90`
 
 The installer confirmed the copies in `/s30`. On the iBook the fault PC and exception subcode both matched `0x00007adc`. The raw wait status was `4` and the supervisor finished. See the [hardware log](../CHANGELOG.md#030-replyport--passed) for register values.
+
+## 0.31-Series
+
+**Awaiting G4 preparation and iBook testing.** The [builder](prepare_series.py) requires the verified 0.30 checkpoint in `/s30` and applies [25 edits](plan_31.py) to a copy. The [shell checks](c_31.sh) require a read-only HFS root and PID 2 under the supervisor.
+
+1. Reuse one request port and one separate reply port for 16 exchanges in the same process. Increment the request ID from `0x5326` through `0x5335`. Advance only after validating each reply.
+2. Require a 36-byte rejection with code `-303` and the request ID plus 100 (decimal), both before sending the reply and after receiving it. A reply from an earlier exchange has the wrong ID.
+3. Require separate 25 ms receive timeouts on the request port set and the reply port, then check both worker markers. Recognized service paths remain disabled.
+
+| Fault PC | Meaning |
+| --- | --- |
+| `0x00007ae0` | Target. Check for the same exception subcode, raw wait status 4 and supervisor completion. |
+| `0x00007adc` | Prior checkpoint. Check the loaded path. |
+| `0x0000a024` | Counter exceeded the exclusive limit. |
+| `0x0000a2bc` | Request ID mismatch. |
+| `0x0000a394` | Generated reply ID mismatch. |
+| `0x0000a268` | Delivered reply ID mismatch. |
+| `0x0000a21c` | Timeout before all exchanges completed. |
+| `0x0000a2b0` | Message received during either final queue check. |
+
+Offline checks traced 1,204 addresses and 1,409 call states with the same 25 imports. An instruction simulation using modeled Mach calls covered four successful paths and 102 failure cases. The [source tests](test_series.py) check the plan, inherited guards and shell commands.

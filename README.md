@@ -10,6 +10,8 @@ A diagnostic copy of `launchd` sent a request with a [separate private reply por
 
 The iBook can run an interactive Bash console. A full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
 
+**In development · [0.31-Series](diagnostics/README.md#031-series)** tests whether the same two ports can handle 16 consecutive requests with distinct IDs. G4 preparation and iBook testing are pending.
+
 ## What runs on the iBook?
 
 A small Sahara supervisor runs as PID 1 and starts a diagnostic shell. For the latest tests, a copy of Leopard's `launchd` takes over that shell as PID 2. The supervisor records where execution stops. This lets us test one part of startup at a time while the test volume stays read-only on the G3.
