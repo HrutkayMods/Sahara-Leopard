@@ -6,14 +6,14 @@ The lab uses a G4 booted from its own disk to prepare copies on a separate FireW
 
 Use a lowercase `s` followed by the stage number for test folders from 0.29 onward. Starting with 0.30, name the G3 shell script `c.sh` in the package, installer, verification checks and test instructions.
 
-For 0.30, enter these commands separately.
+From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. For 0.30, enter these commands separately.
 
 ```sh
 source /s30/c.sh
-s30 accepted
+s30 acc
 ```
 
-Leave existing installations unchanged. For 0.29 use `source /s29/checks.sh`. For 0.28 use `source /Sahara28/checks.sh`.
+Leave existing installations unchanged. For 0.29 use `source /s29/checks.sh` followed by `s29 accepted`. For 0.28 use `source /Sahara28/checks.sh`.
 
 ## File guide
 
