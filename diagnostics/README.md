@@ -87,7 +87,7 @@ The installer confirmed that the new copies were in place. On the iBook, the fau
 
 ## 0.28-Reply
 
-**Awaiting hardware tests.** The [builder](prepare_reply.py) uses the verified 0.27 executable. The [38 edits](plan_28.py) test the private handler's response to the same deliberately unknown request ID, `0x5326`. The [shell checks](checks_28.sh) require a read-only HFS root and PID 2 under PID 1.
+**G4 installation passed. The iBook G3 run is pending.** The [builder](prepare_reply.py) uses the verified 0.27 executable. The [38 edits](plan_28.py) test the private handler's response to the same deliberately unknown request ID, `0x5326`. The [shell checks](checks_28.sh) require a read-only HFS root and PID 2 under PID 1.
 
 After the lookup, the test checks for a simple request with no reply port. It calls the fixed handler at `0x93a0` directly. Five guards stop the paths for recognized requests. The handler must return false and construct a 36-byte reply with ID `0x538a`, return code `-303` and no destination. The test inspects the reply in memory without sending it. The empty receive timeout and both worker markers are still required.
 
@@ -102,3 +102,11 @@ After the lookup, the test checks for a simple request with no reply port. It ca
 | `0xa398`, `0xa39c` | Unexpected return code or destination, respectively |
 
 The two public suites passed 47 tests. A separate lab simulation using the audited PowerPC instructions and modeled Mach responses passed four positive and 24 negative cases. Neither test establishes native behavior on the iBook.
+
+### 0.28 G4 preparation and installation · Passed
+
+The G4 verified all ten overlay libraries, the 0.27 inputs and the mount helpers. Preparation and verification both matched all 38 planned edits. Each pass traced 1,128 addresses and 1,310 call states with the same 25 expected imports. Both passes reported the same SHA-256 for the checkpoint executable.
+
+`427c3f282ecdd3eb6378655edda76dbc960cde71770e492821a60d1ca8b0f383`
+
+The installer confirmed the copies in `/Sahara28`. The next step is to run the diagnostic on the iBook and compare the actual fault PC and exception subcode with `0x00007ad4`.

@@ -4,7 +4,7 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-> **Development · 0.28-Reply** tests whether the private handler [rejects an unknown message](diagnostics/README.md#028-reply) and constructs the expected reply in memory. Hardware tests are pending.
+> **Development · 0.28-Reply** tests whether the private handler [rejects an unknown message](diagnostics/README.md#028-reply) and constructs the expected reply in memory. The G4 verified the installation. The iBook G3 run is pending.
 
 **Latest hardware result · 0.27-Route passed on an 800 MHz iBook G3**
 
