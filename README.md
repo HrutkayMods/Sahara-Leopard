@@ -4,11 +4,9 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-> **Development · 0.28-Reply** tests whether the private handler [rejects an unknown message](diagnostics/README.md#028-reply) and constructs the expected reply in memory. The G4 verified the installation. The iBook G3 run is pending.
+**Latest hardware result · 0.28-Reply passed on an 800 MHz iBook G3**
 
-**Latest hardware result · 0.27-Route passed on an 800 MHz iBook G3**
-
-A diagnostic copy of `launchd` received its own private Mach message and [found the expected handler](diagnostics/README.md#027-route) at `0x93a0`. The test stopped short of calling it. A second receive timed out on the empty queue, both worker checks passed and the supervisor recorded the expected stop at `0x00007ad0`.
+A diagnostic copy of `launchd` called the [private Mach handler](diagnostics/README.md#028-reply). The handler rejected the test message as expected and built a 36-byte error reply in memory. The test checked its contents without sending it. The supervisor recorded the expected stop at `0x00007ad4`.
 
 The iBook can run an interactive Bash console. A full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
 

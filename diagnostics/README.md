@@ -93,7 +93,7 @@ The installer confirmed that the new copies were in place. On the iBook, the fau
 
 ## 0.28-Reply
 
-**G4 installation passed. The iBook G3 run is pending.** The [builder](prepare_reply.py) uses the verified 0.27 executable. The [38 edits](plan_28.py) test the private handler's response to the same deliberately unknown request ID, `0x5326`. The [shell checks](checks_28.sh) require a read-only HFS root and PID 2 under PID 1.
+**Passed on the 800 MHz iBook G3.** The [builder](prepare_reply.py) uses the verified 0.27 executable. The [38 edits](plan_28.py) test the private handler's response to the same deliberately unknown request ID, `0x5326`. The [shell checks](checks_28.sh) require a read-only HFS root and PID 2 under PID 1.
 
 After the lookup, the test checks for a simple request with no reply port. It calls the fixed handler at `0x93a0` directly. Five guards stop the paths for recognized requests. The handler must return false and construct a 36-byte reply with ID `0x538a`, return code `-303` and no destination. The test inspects the reply in memory without sending it. The empty receive timeout and both worker markers are still required.
 
@@ -115,4 +115,4 @@ The G4 verified all ten overlay libraries, the 0.27 inputs and the mount helpers
 
 `427c3f282ecdd3eb6378655edda76dbc960cde71770e492821a60d1ca8b0f383`
 
-The installer confirmed the copies in `/Sahara28`. The next step is to run the diagnostic on the iBook and compare the actual fault PC and exception subcode with `0x00007ad4`.
+The installer confirmed the copies in `/Sahara28`. The iBook reported `0x00007ad4` for both the fault PC and exception subcode, raw wait status `4` and supervisor completion. See the [hardware log](../CHANGELOG.md#028-reply--passed) for the register values.

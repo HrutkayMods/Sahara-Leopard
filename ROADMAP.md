@@ -2,7 +2,7 @@
 
 ## Next experiment
 
-Test how the private handler responds to a fixed unknown message ID. Inspect its reply in memory, keep service calls disabled and retain the read-only root, empty receive timeout and both worker checks.
+Send the validated error reply through a private Mach port and check the received fields. Keep the read-only root, bounded waits and service guards.
 
 ## From the console to a desktop
 
