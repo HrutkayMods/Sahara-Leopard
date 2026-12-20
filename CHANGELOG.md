@@ -1,0 +1,35 @@
+# Hardware log
+
+These are milestones from an 800 MHz iBook G3 running the Sahara Leopard test volume. They describe the paths exercised on this machine. Other G3 models remain unverified.
+
+## 0.25a-Private · Passed
+
+The private manager and receive-buffer test reached its intended stop. The supervisor reported these values on the iBook.
+
+| Field | Observed |
+| --- | --- |
+| Fault PC and exception subcode | `0x00007ac8` |
+| Link register | `0x0000a3d8` |
+| Raw wait status | `0x00000004` |
+| Final line | `Sahara Leopard: supervisor finished` |
+
+The test includes the private manager path, receive-buffer setup and both worker markers. Service dispatch and the main receive loop remain outside this checkpoint.
+
+## 0.25-Private · Stopped early
+
+The first run stopped at `0x00007ba0` with the same raw wait status as the later pass. That address was also the start of valid socket setup. Restoring one instruction there let 0.25a reach the intended stop. This is why wait status alone cannot establish a pass.
+
+## 0.24-Fast-RO · Passed
+
+The read-only sweep reached `0x00007ac4` after the mount check was corrected to recognize the iBook's `root_device` output. This test deliberately omitted the filesystem-dependent IPC listener.
+
+## Earlier milestones
+
+| Stage | What the iBook showed |
+| --- | --- |
+| 0.23 | Main return and both worker event API markers at `0x00008f60` |
+| 0.20–0.22 | Thread creation at `0x00008f20`, then worker and event API checks at `0x00008f4c` in separate builds |
+| 0.16–0.19 | Direct invocation rejected as expected, followed by supervised kqueue, port allocation, Mach right and pre-thread checkpoints |
+| 0.11–0.15 | Initializer, entry point and early main checkpoints in the diagnostic copy of `launchd` |
+| 0.9 | `uname`, `echo` and `cat` exited successfully. The first `ls` run stopped at `0x00004ed8`. |
+| 0.7–0.8 | Bash first ran a command and then supported an interactive console under the supervisor. |
