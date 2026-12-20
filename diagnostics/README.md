@@ -154,7 +154,7 @@ The installer confirmed the copies in `/s29`. On the iBook the fault PC and exce
 
 ## 0.30-ReplyPort
 
-**G4 installation passed. The iBook G3 run is pending.** The [builder](prepare_replyport.py) requires the verified 0.29 checkpoint from `/s29`. The [31 edits](plan_30.py) test whether the handler can use a return address carried by the request. The [shell script](c_30.sh) installs as `/s30/c.sh` and requires `s30 acc` in the PID 2 shell under the supervisor. The HFS root must remain read-only.
+**Passed on the 800 MHz iBook G3.** The [builder](prepare_replyport.py) requires the verified 0.29 checkpoint from `/s29`. The [31 edits](plan_30.py) test whether the handler can use a return address carried by the request. The [shell script](c_30.sh) installs as `/s30/c.sh` and requires `s30 acc` in the PID 2 shell under the supervisor. The HFS root must remain read-only.
 
 1. Allocate a second private receive right and require a nonzero name distinct from the request port. Send the 24-byte request with the reply port in its local field.
 2. Check the received return address and the handler's reply destination against that new port. Require the expected send disposition before sending the handler's 36-byte reply unchanged.
@@ -171,7 +171,7 @@ Both ports belong to the same process. This test leaves recognized service paths
 | `0xa09c` | Handler reply header bits differ from 17 |
 | `0xa3bc`, `0xa21c` | Reply send failed or a receive timed out early |
 
-The public suites passed 59 tests. A separate simulation of the audited instructions with modeled Mach calls passed four positive and 39 negative cases. The actual port names and disposition delivered by Leopard remain hardware checks.
+The public suites passed 59 tests. A separate simulation of the audited instructions with modeled Mach calls passed four positive and 39 negative cases.
 
 ### 0.30 G4 preparation and installation · Passed
 
@@ -179,4 +179,4 @@ The G4 verified all ten overlay libraries, the 0.29 inputs and the mount helpers
 
 `ed9d0afd02e917777da9e3b1ef0f8a8fd548373a9573c23fa1fd29209d3f2a90`
 
-The installer confirmed the copies in `/s30`. The next step is to run the separate reply port test on the iBook and check the actual fault PC and exception subcode against `0x00007adc`.
+The installer confirmed the copies in `/s30`. On the iBook the fault PC and exception subcode both matched `0x00007adc`. The raw wait status was `4` and the supervisor finished. See the [hardware log](../CHANGELOG.md#030-replyport--passed) for register values.

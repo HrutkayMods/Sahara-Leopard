@@ -2,7 +2,7 @@
 
 ## Next experiment
 
-Give the request its own private reply port. Verify that the handler uses the return address from the request and that the reply arrives on the second port. Keep the read-only root, bounded waits and service guards.
+Reuse the same two ports for 16 consecutive exchanges with different message IDs. Match each reply to its request and check both queues for leftover messages. Keep the read-only root, bounded waits and service guards.
 
 ## From the console to a desktop
 
