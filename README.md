@@ -4,9 +4,9 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-**Latest hardware result · 0.25a-Private**
+**Latest hardware result · 0.26-Loop passed on an 800 MHz iBook G3**
 
-An 800 MHz iBook G3 reached the private manager and receive-buffer checkpoint in a diagnostic copy of `launchd`. The test stopped at the expected address, `0x00007ac8`. “Private” refers to the isolated manager used by this test.
+A diagnostic copy of `launchd` sent a Mach message to its own port, received it through the main port set and verified its size, destination and ID. A second receive timed out on the empty queue. Both worker checks passed and the supervisor recorded the expected stop at `0x00007acc`.
 
 The iBook can run an interactive Bash console. A full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
 

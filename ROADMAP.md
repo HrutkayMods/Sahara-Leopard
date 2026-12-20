@@ -2,7 +2,7 @@
 
 ## Next experiment
 
-Test a private Mach message exchange in the supervised process. The diagnostic must receive the expected message, observe a timeout on a second empty receive, and verify both worker markers. Record the actual fault address and wait status before moving the experiment to the hardware log.
+Check whether the private port from 0.26 resolves to its expected handler in the diagnostic process. Validate the table bounds and the handler address before calling any service code. Keep the root read-only, retain the empty receive timeout and require both worker markers.
 
 ## From the console to a desktop
 

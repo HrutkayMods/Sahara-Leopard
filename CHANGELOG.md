@@ -2,6 +2,20 @@
 
 These are milestones from an 800 MHz iBook G3 running the Sahara Leopard test volume. They describe the paths exercised on this machine. Other G3 models remain unverified.
 
+## 0.26-Loop · Passed
+
+The G4 verified the 68 planned edits and installed the diagnostic copies. On the iBook, `/Sahara26/launchd-checkpoint` ran as PID 2 under the existing supervisor. The final console lines matched the 0.26 target.
+
+| Field | Observed |
+| --- | --- |
+| Fault PC and exception subcode | `0x00007acc` |
+| Link register | `0x0000a1d4` |
+| Exception code | `0x00000002` |
+| Raw wait status | `0x00000004` |
+| Final line | `Sahara Leopard: supervisor finished` |
+
+The [loopback diagnostic](diagnostics/README.md#026-loop) checked a 24-byte message, an empty receive timeout and both worker markers. The link register points just past the receive call at `0xa1d0`. This exchange stayed inside one process. The normal service callback and job dispatch paths were disabled.
+
 ## 0.25a-Private · Passed
 
 The private manager and receive-buffer test reached its intended stop. The supervisor reported these values on the iBook.
