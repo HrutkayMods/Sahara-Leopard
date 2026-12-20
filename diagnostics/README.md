@@ -49,4 +49,10 @@ The new target is **`0x00007acc`**. The old `0x00007ac8` stop does not qualify. 
 - A separate PowerPC simulation exercised four successful scenarios and eleven failure cases against both the lab build plan and the public source. The simulation used modeled Mach results.
 - The lab archive passed its integrity check. Its edit plan and shell checks match the public files byte for byte. The published builder uses shared helpers and a versioned plan import.
 
-**Next hardware check** — Record the G4 preparation result, then the iBook's actual fault PC, exception subcode, raw wait status and supervisor result. The target PC and subcode are both `0x00007acc`. The expected raw wait status is `0x00000004`. Hardware validation remains pending.
+### G4 preparation and installation · Passed
+
+The G4 verified all ten overlay copies, the 0.25a inputs and the mount helpers. Both preparation and verification matched all 68 edits in [the 0.26 plan](plan_26.py) and reported the same checkpoint SHA-256.
+
+`43f44361e3ba78e3857b8307f838227d7eadf433a26ad15fc0552a1dfa8ce478`
+
+The installer confirmed the new diagnostic copies were in place. **The iBook G3 run is pending.** Check the final fault PC and exception subcode against `0x00007acc`, look for raw wait status `0x00000004` and confirm the supervisor finished. The banner alone shows only the target.
