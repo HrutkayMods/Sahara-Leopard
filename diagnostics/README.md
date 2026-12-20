@@ -4,9 +4,16 @@ The lab uses a G4 booted from its own disk to prepare copies on a separate FireW
 
 ## G3 test folders
 
-Starting with 0.29, use a lowercase `s` followed by the stage number for the folder on the test volume. For example, the G3 shell command for 0.29 is `source /s29/checks.sh`. Use the same short path in the installer, library search path, executable path and test instructions.
+Use a lowercase `s` followed by the stage number for test folders from 0.29 onward. Starting with 0.30, name the G3 shell script `c.sh` in the package, installer, verification checks and test instructions.
 
-Leave earlier folders in place. The installed 0.28 test still uses `source /Sahara28/checks.sh`.
+For 0.30, enter these commands separately.
+
+```sh
+source /s30/c.sh
+s30 accepted
+```
+
+Leave existing installations unchanged. For 0.29 use `source /s29/checks.sh`. For 0.28 use `source /Sahara28/checks.sh`.
 
 ## File guide
 
