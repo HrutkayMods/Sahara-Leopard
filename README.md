@@ -4,7 +4,7 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-> **Development · 0.29-RoundTrip** tests [delivery of the error reply](diagnostics/README.md#029-roundtrip) through the same private port. The new test folder is `/s29`. Hardware tests are pending.
+> **Development · 0.29-RoundTrip** tests [delivery of the error reply](diagnostics/README.md#029-roundtrip) through the same private port. The new test folder is `/s29`. The G4 verified the installation. The iBook G3 run is pending.
 
 **Latest hardware result · 0.28-Reply passed on an 800 MHz iBook G3**
 

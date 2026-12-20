@@ -119,7 +119,7 @@ The installer confirmed the copies in `/Sahara28`. The iBook reported `0x00007ad
 
 ## 0.29-RoundTrip
 
-**Awaiting hardware tests.** The [builder](prepare_roundtrip.py) reads the verified 0.28 checkpoint from `/Sahara28`. The [51 edits](plan_29.py) extend the rejection test. The [G3 shell checks](checks_29.sh) use the shorter folder name `/s29` and still require a read-only HFS root and PID 2 under PID 1.
+**G4 installation passed. The iBook G3 run is pending.** The [builder](prepare_roundtrip.py) reads the verified 0.28 checkpoint from `/Sahara28`. The [51 edits](plan_29.py) extend the rejection test. The [G3 shell checks](checks_29.sh) use the shorter folder name `/s29` and still require a read-only HFS root and PID 2 under PID 1.
 
 1. Receive the original 24-byte request and validate the handler’s error reply in memory as in 0.28.
 2. Set the destination to the original private port and send the 36-byte reply. Check its size, local port, ID `0x538a`, code `-303`, null remote port and clear complex bit on receipt.
@@ -135,4 +135,12 @@ The installer confirmed the copies in `/Sahara28`. The iBook reported `0x00007ad
 | `0xa268`, `0xa26c` | Received reply ID or return code mismatch |
 | `0xa19c`, `0xa1a0` | Unexpected remote port or complex bit in received reply |
 
-The public suites passed 53 tests. A separate lab simulation with modeled Mach calls passed four positive and 33 negative cases. The G4 and iBook results remain open.
+The public suites passed 53 tests. A separate lab simulation with modeled Mach calls passed four positive and 33 negative cases.
+
+### 0.29 G4 preparation and installation · Passed
+
+The G4 verified all ten overlay libraries, the 0.28 inputs and the mount helpers. Preparation and verification each matched all 51 planned edits and traced 1,172 addresses, 1,354 call states and the same 25 expected imports. Both passes reported the same SHA-256 for the checkpoint executable.
+
+`5cb08a30c54c6abed62106f7de8810aca23fc482aa408d6576578ac691ba2574`
+
+The installer confirmed the copies in `/s29`. The private round trip still needs to run on the iBook. The target fault PC and exception subcode are both `0x00007ad8`.
