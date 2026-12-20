@@ -6,14 +6,14 @@ The lab uses a G4 booted from its own disk to prepare copies on a separate FireW
 
 Use a lowercase `s` followed by the stage number for test folders from 0.29 onward. Starting with 0.30, name the G3 shell script `c.sh` in the package, installer, verification checks and test instructions.
 
-From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. For 0.31, enter these commands separately.
+From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. For 0.32, enter these commands separately.
 
 ```sh
-source /s31/c.sh
-s31 acc
+source /s32/c.sh
+s32 acc
 ```
 
-Leave existing installations unchanged. For 0.29 use `source /s29/checks.sh` followed by `s29 accepted`. For 0.28 use `source /Sahara28/checks.sh`.
+Leave existing installations unchanged. For 0.31 use `source /s31/c.sh` followed by `s31 acc`. For 0.29 use `source /s29/checks.sh` followed by `s29 accepted`. For 0.28 use `source /Sahara28/checks.sh`.
 
 ## File guide
 
@@ -32,7 +32,7 @@ The stage scripts were organized for source review by sharing baseline helpers a
 
 ## Reading a result
 
-A pass requires the right build, the expected fault PC and exception subcode, raw wait status 4 and a completed supervisor run. An early stop or a different address is useful evidence. Record it before rebooting. The interactive supervisor has no overall timeout.
+For the intentional stops through 0.31, a pass requires the right build, the expected fault PC and exception subcode, raw wait status 4 and a completed supervisor run. An early stop or a different address is useful evidence. Record it before rebooting. The interactive supervisor has no overall timeout. [0.32](#032-crossprocess) instead requires a clean exit and an explicit pass line.
 
 ## 0.26-Loop
 
@@ -209,3 +209,32 @@ Preparation and verification each traced 1,204 addresses and 1,409 call states. 
 `6f2f1689ff3ac0ef9d3332a3371f92d8d7c4cbdb549360a933047788ddffad7a`
 
 The iBook loaded `/s31/launchd-checkpoint`. The actual fault PC and exception subcode matched `0x00007ae0`. The raw wait status was `4` and the supervisor finished. See the [hardware log](../CHANGELOG.md#031-series--passed) for the register values.
+
+## 0.32-CrossProcess
+
+**Passed on the 800 MHz iBook G3.** The [standalone PowerPC diagnostic](build_cross.py) replaces the PID 2 shell for one boot. The 0.8 supervisor remains PID 1. The program uses direct Darwin traps and runs independently of the earlier `launchd` checkpoint. It starts no services.
+
+1. PID 2 creates a private request port, sets its own bootstrap port and forks one child. The child retrieves the inherited send right in its own Mach namespace and allocates a reply port.
+2. The child sends a 32-byte request with ID `0x5326`, both process IDs and a send-once reply right. The parent checks the request and replies with ID `0x538a` and the process IDs in reverse order.
+3. The child checks its reply and empty queue before exiting. The parent requires a zero wait status for that child and checks the request queue. Each empty-queue receive must time out after a requested 25 ms.
+
+### Observed iBook result
+
+The [shell checks](c_32.sh) require a read-only HFS root and PID 2 under PID 1. Use only the prepared test volume. The iBook recorded the following lines. The child PID may vary on another boot.
+
+```text
+Child: reply verified, queue empty
+Parent: reaped child PID 0x00000005
+Sahara 0.32 PASS - cross-process Mach round trip
+Raw wait status: 0x00000000
+No exception message captured
+Sahara Leopard: supervisor finished
+```
+
+A fault, a missing pass line or a nonzero wait status requires investigation. Record the first `FAIL` line and its hexadecimal value along with the final supervisor output.
+
+### Preparation and offline checks
+
+The G4 verified the installed executable and shell script in `/s32`, the 0.31 checkpoint, the mount helpers, all ten compatibility libraries and the 0.8 supervisor. The executable SHA-256 was `70817dc50dc213e1989cc437fdf0f712031107691bd151769eb192e36f08a25c`.
+
+The [offline tests](test_cross.py) rebuild the image in memory, check its digest against the G4 result and simulate the generated instructions with two task namespaces. They cover normal exits, an interrupted wait and 41 failure scenarios. The simulation models Mach traps and port inheritance. The [hardware log](../CHANGELOG.md#032-crossprocess--passed) records the separate iBook run.

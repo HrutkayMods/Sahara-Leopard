@@ -2,7 +2,7 @@
 
 ## Next experiment
 
-Test one Mach request and reply between a parent and a child process. Use a standalone program under the existing supervisor, keep the root read-only and require both processes to exit cleanly. This isolates port inheritance and reply delivery before testing a separate client against the `launchd` diagnostic.
+Connect a separate test client to the private `launchd` handler exercised in 0.31. Use the parent and child exchange from 0.32 as a reference. Check the reply ID, return code, queue state and child exit status while keeping service dispatch disabled and the test root read-only.
 
 ## From the console to a desktop
 

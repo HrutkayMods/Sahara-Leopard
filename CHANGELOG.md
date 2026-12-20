@@ -2,6 +2,20 @@
 
 These are milestones from an 800 MHz iBook G3 running the Sahara Leopard test volume. They describe the paths exercised on this machine. Other G3 models remain unverified.
 
+## 0.32-CrossProcess · Passed
+
+The G4 verified the standalone program and shell script in `/s32`. On the iBook, the shell confirmed a read-only HFS root and ran `/s32/cross-process` as PID 2 under PID 1. The child acquired the inherited send right. The parent verified the request ID and child PID, and the child checked the reply and its empty queue. The parent reaped PID 5, verified the empty request queue and exited cleanly.
+
+| Field | Observed |
+| --- | --- |
+| Diagnostic | `Sahara 0.32 PASS - cross-process Mach round trip` |
+| Child PID | `0x00000005` |
+| Raw wait status | `0x00000000` |
+| Exception | `No exception message captured` |
+| Final line | `Sahara Leopard: supervisor finished` |
+
+This [single round trip](diagnostics/README.md#032-crossprocess) tested a standalone parent and child. Testing a separate client against the diagnostic `launchd` handler remains ahead.
+
 ## 0.31-Series · Passed
 
 The G4 verified all 25 edits twice. On the iBook, `/s31/launchd-checkpoint` ran as PID 2 and completed [16 exchanges](diagnostics/README.md#031-series) over two private ports in the same process. The handler rejected each unknown request with code `-303`. The diagnostic matched every reply to its request, checked both queues for leftover messages and verified both worker markers. Service dispatch stayed disabled.

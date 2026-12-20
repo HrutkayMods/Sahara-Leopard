@@ -3,17 +3,18 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-**Latest hardware result · 0.31-Series passed on an 800 MHz iBook G3**
+**Latest hardware result · 0.32-CrossProcess passed on an 800 MHz iBook G3**
 
-A diagnostic copy of `launchd` completed [16 consecutive Mach exchanges](diagnostics/README.md#031-series) in one process. Each request had a distinct ID. The diagnostic checked every reply, confirmed that both queues were empty and reached the intended stop at `0x00007ae0`.
+Two processes completed a [private Mach request and reply](diagnostics/README.md#032-crossprocess). The child verified the reply and exited. The parent collected its exit status, checked the request queue and exited cleanly. The supervisor recorded a zero wait status and no exception.
 
 The iBook can run an interactive Bash console. Full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
 
 ## What runs on the iBook?
 
-A small Sahara supervisor runs as PID 1 and starts a diagnostic shell. In 0.31, a copy of Leopard's `launchd` takes over that shell as PID 2. The supervisor records where execution stops. This lets us test one part of startup at a time while the test volume stays read-only on the G3.
+A small Sahara supervisor runs as PID 1 and starts a diagnostic shell. Each test replaces the shell for one boot while the root volume stays read-only.
 
-The diagnostic deliberately triggers an exception when it reaches a checkpoint. The address at the top of the screen is the target. The **Fault PC (SRR0)** near the bottom is the actual result. [See the hardware log](CHANGELOG.md) for a case where those addresses differed.
+- **[0.31-Series](diagnostics/README.md#031-series)** used a diagnostic copy of `launchd` to complete 16 exchanges within a single process. It deliberately stopped at `0x00007ae0`.
+- **[0.32-CrossProcess](diagnostics/README.md#032-crossprocess)** used a standalone PowerPC program as PID 2. It forked a child and exercised communication across two processes without starting `launchd` services. See the [hardware log](CHANGELOG.md) for both results.
 
 ## Explore the source
 
