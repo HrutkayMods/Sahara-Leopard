@@ -2,6 +2,12 @@
 
 The lab uses a G4 booted from its own disk to prepare copies on a separate FireWire test volume. The iBook then boots that volume with its root mounted read-only. The scripts here cover selected stages of that workflow. They cannot create the initial boot environment.
 
+## G3 test folders
+
+Starting with 0.29, use a lowercase `s` followed by the stage number for the folder on the test volume. For example, the G3 shell command for 0.29 will be `source /s29/checks.sh`. Use the same short path in the installer, library search path, executable path and test instructions.
+
+Leave earlier folders in place. The installed 0.28 test still uses `source /Sahara28/checks.sh`.
+
 ## File guide
 
 - `faultmap.py` maps PowerPC addresses against on-disk Mach-O images and an early dyld cache. Its default addresses belong to an earlier library investigation.
