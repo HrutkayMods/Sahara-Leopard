@@ -8,6 +8,8 @@ The guarded copy of `launchd` sent three messages to one private port. It receiv
 
 The iBook can run an interactive Bash console. Full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
 
+**In development · [0.41-DetachMember](diagnostics/README.md#041-detachmember)** passed the offline bench. The parent removes the drained port after the client exits and checks that the demand set has no members. Physical confirmation is pending.
+
 ## What runs on the iBook?
 
 The Sahara supervisor stays at PID 1. Each of these tests replaces the diagnostic shell with a guarded copy of `launchd` at PID 2 for one boot. The root volume stays read-only and service callbacks stay disabled.

@@ -313,6 +313,7 @@ Each builder below starts with the exact hardware-tested 0.36 image. For the lab
 | 0.38 QueueOrder | G4 install and offline | `0x0000a428` | 24 | 588 | [Plan](plan_38.py) · [Builder](prepare_order.py) · [Tests](test_order.py) · [Shell](c_38.sh) |
 | 0.39 QueueRefill | G4 install and offline | `0x0000a424` | 24 | 692 | [Plan](plan_39.py) · [Builder](prepare_refill.py) · [Tests](test_refill.py) · [Shell](c_39.sh) |
 | 0.40 QueueDrain | iBook pass | `0x0000a420` | 36 | 848 | [Plan](plan_40.py) · [Builder](prepare_drain.py) · [Tests](test_drain.py) · [Shell](c_40.sh) |
+| 0.41 DetachMember | Offline only | `0x00007a84` | 48 | 888 | [Plan](plan_41.py) · [Builder](prepare_detach.py) · [Tests](test_detach.py) · [Shell](c_41.sh) |
 
 The negative runs cover 123 scenarios once for 0.37. Each later stage runs its fault scenarios under two scheduling orders and two port-name patterns. A passing negative run means the diagnostic stopped at the intended error address.
 
@@ -331,3 +332,15 @@ Send A and B, receive A, then send C while B waits. Require B before C and depth
 ### 0.40-QueueDrain
 
 **[Passed on the iBook](../CHANGELOG.md#040-queuedrain--passed).** Repeat the refill, then issue a final receive on the demand set with a 25 ms timeout. Only the exact timeout permits the success reply. A late message stops at `0x7a38` and an unexpected error at `0x7a6c`. The model reached the same PC and LR as the hardware. The exact checkpoint SHA-256 was `2755ea7e8fb729693da1c2538212b1469d5e95de5fc2b9d1d2b09e9d006cf5a8`.
+
+### 0.41-DetachMember
+
+**Offline pass, hardware pending.** After the child exits cleanly, the parent calls `mach_port_move_member` with the private receive right and a null destination. A fresh `mach_port_get_set_status` must succeed and replace the count sentinel with zero. The parent then checks the original request queue and worker markers. The success target is `0x00007a84`, with LR `0x0000a40c` and status 4.
+
+| Stop | Meaning |
+| --- | --- |
+| `0x7a78` | Removing the member failed |
+| `0x7a7c` | The follow-up membership query failed |
+| `0x7a80` | The set still had members or the count was never written |
+
+The 0.41 checkpoint SHA-256 is `785b2047b8d09b7099efb7db4455463ef6e9c2e16fc9a4bcea38d8ae84ea798b`. The model exercises both membership calls, including a simulated successful removal that leaves the port in the set.

@@ -4,7 +4,7 @@
 
 [0.40-QueueDrain](diagnostics/README.md#040-queuedrain) is the latest physical iBook pass. Keep `/s40` intact. The private 0.36 capture remains the reproducible input for the offline bench.
 
-Next, check whether the drained port can leave the set cleanly after the client exits.
+[0.41-DetachMember](diagnostics/README.md#041-detachmember) checks that the drained port can leave the demand set after the child exits. It has passed offline tests. The next step is to exercise reuse of the port in isolation.
 
 Test each build offline. Plan the next physical iBook checkpoint around 0.50. Keep the root read-only and service callbacks disabled during the private port experiments. Record the exact build tested on hardware. Follow the [publication schedule](CONTRIBUTING.md) for branch updates.
 

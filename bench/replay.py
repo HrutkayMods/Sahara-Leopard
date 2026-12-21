@@ -25,6 +25,7 @@ import test_queue
 import test_order
 import test_refill
 import test_drain
+import test_detach
 
 
 def exercise(module):
@@ -89,6 +90,7 @@ def replay(path):
             ("s38", test_order, 0xa428),
             ("s39", test_refill, 0xa424),
             ("s40", test_drain, 0xa420),
+            ("s41", test_detach, 0x7a84),
         ]
         for stage, module, target in later:
             image = macho_headers.inspect(module.prep.build(previous))[1]
