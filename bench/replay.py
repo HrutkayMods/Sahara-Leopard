@@ -26,6 +26,15 @@ import test_order
 import test_refill
 import test_drain
 import test_detach
+import test_direct
+import test_isolation
+import test_rejoin
+import test_delivery
+import test_order46
+import test_refill47
+import test_depth48
+import test_drain49
+import test_confirm50
 
 
 def exercise(module):
@@ -84,13 +93,22 @@ def replay(path):
             print("%s matched the recorded iBook stop at 0x%08x." % (stage,pc))
             previous = data
         # Each post-capture image builds directly from the verified s36.
-        # Only s40 has a separate hardware observation in this series.
+        # Only s40 and s50 have separate hardware observations in this series.
         later = [
             ("s37", test_queue, 0xa42c),
             ("s38", test_order, 0xa428),
             ("s39", test_refill, 0xa424),
             ("s40", test_drain, 0xa420),
             ("s41", test_detach, 0x7a84),
+            ("s42", test_direct, 0x7504),
+            ("s43", test_isolation, 0x7510),
+            ("s44", test_rejoin, 0x7acc),
+            ("s45", test_delivery, 0x7ad0),
+            ("s46", test_order46, 0x7cc4),
+            ("s47", test_refill47, 0x7cc8),
+            ("s48", test_depth48, 0x7ccc),
+            ("s49", test_drain49, 0x7cd0),
+            ("s50", test_confirm50, 0x66a0),
         ]
         for stage, module, target in later:
             image = macho_headers.inspect(module.prep.build(previous))[1]
@@ -100,7 +118,13 @@ def replay(path):
             exercise(module)
             pc, _ = module.machine("", 5)
             require(pc == target, stage + " unexpected stop")
-            if stage == "s40":
+            if stage == "s50":
+                trace = {}
+                module.machine("", 5, trace=trace)
+                require(trace["lr"] == 0xa40c and trace["measured"] == [2,1,0] and
+                        trace["confirm"] == ["query","release"], "s50 confirmation incomplete")
+                print("s50 matched the recorded iBook stop at 0x000066a0 and LR 0x0000a40c.")
+            elif stage == "s40":
                 trace = {}
                 module.machine("", 5, trace=trace)
                 require(trace["lr"] == 0xa40c, "s40 LR differs from the iBook")

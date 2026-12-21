@@ -6,11 +6,11 @@ The lab uses a G4 booted from its own disk to prepare copies on a separate FireW
 
 Use a lowercase `s` followed by the stage number for test folders from 0.29 onward. Starting with 0.30, name the G3 shell script `c.sh` in the package, installer, verification checks and test instructions.
 
-From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a prepared 0.40 test volume, enter these commands separately. Wait for the ready prompt before the second command.
+From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a verified 0.50 test volume, enter these commands separately. Wait for the ready prompt before the second command.
 
 ```sh
-source /s40/c.sh
-s40 acc
+source /s50/c.sh
+s50 acc
 ```
 
 Leave existing installations unchanged. For 0.32 use `source /s32/c.sh` followed by `s32 acc`. For 0.31 use `source /s31/c.sh` followed by `s31 acc`. For 0.29 use `source /s29/checks.sh` followed by `s29 accepted`. For 0.28 use `source /Sahara28/checks.sh`.
@@ -313,7 +313,16 @@ Each builder below starts with the exact hardware-tested 0.36 image. For the lab
 | 0.38 QueueOrder | G4 install and offline | `0x0000a428` | 24 | 588 | [Plan](plan_38.py) · [Builder](prepare_order.py) · [Tests](test_order.py) · [Shell](c_38.sh) |
 | 0.39 QueueRefill | G4 install and offline | `0x0000a424` | 24 | 692 | [Plan](plan_39.py) · [Builder](prepare_refill.py) · [Tests](test_refill.py) · [Shell](c_39.sh) |
 | 0.40 QueueDrain | iBook pass | `0x0000a420` | 36 | 848 | [Plan](plan_40.py) · [Builder](prepare_drain.py) · [Tests](test_drain.py) · [Shell](c_40.sh) |
-| 0.41 DetachMember | Offline only | `0x00007a84` | 48 | 888 | [Plan](plan_41.py) · [Builder](prepare_detach.py) · [Tests](test_detach.py) · [Shell](c_41.sh) |
+| 0.41 DetachMember | G4 check and offline | `0x00007a84` | 48 | 888 | [Plan](plan_41.py) · [Builder](prepare_detach.py) · [Tests](test_detach.py) · [Shell](c_41.sh) |
+| 0.42 DirectReceive | G4 check and offline | `0x00007504` | 48 | 1,108 | [Plan](plan_42.py) · [Builder](prepare_direct.py) · [Tests](test_direct.py) · [Shell](c_42.sh) |
+| 0.43 SetIsolation | G4 check and offline | `0x00007510` | 60 | 1,276 | [Plan](plan_43.py) · [Builder](prepare_isolation.py) · [Tests](test_isolation.py) · [Shell](c_43.sh) |
+| 0.44 RejoinSet | G4 check and offline | `0x00007acc` | 72 | 1,368 | [Plan](plan_44.py) · [Builder](prepare_rejoin.py) · [Tests](test_rejoin.py) · [Shell](c_44.sh) |
+| 0.45 RejoinDelivery | G4 check and offline | `0x00007ad0` | 84 | 1,596 | [Plan](plan_45.py) · [Builder](prepare_delivery.py) · [Tests](test_delivery.py) · [Shell](c_45.sh) |
+| 0.46 RejoinOrder | G4 check and offline | `0x00007cc4` | 96 | 1,700 | [Plan](plan_46.py) · [Builder](prepare_order46.py) · [Tests](test_order46.py) · [Shell](c_46.sh) |
+| 0.47 RejoinRefill | G4 check and offline | `0x00007cc8` | 108 | 1,808 | [Plan](plan_47.py) · [Builder](prepare_refill47.py) · [Tests](test_refill47.py) · [Shell](c_47.sh) |
+| 0.48 RejoinDepth | G4 check and offline | `0x00007ccc` | 120 | 1,996 | [Plan](plan_48.py) · [Builder](prepare_depth48.py) · [Tests](test_depth48.py) · [Shell](c_48.sh) |
+| 0.49 RejoinDrain | G4 check and offline | `0x00007cd0` | 144 | 2,344 | [Plan](plan_49.py) · [Builder](prepare_drain49.py) · [Tests](test_drain49.py) · [Shell](c_49.sh) |
+| 0.50 RejoinConfirm | iBook pass | `0x000066a0` | 156 | 2,548 | [Plan](plan_50.py) · [Builder](prepare_confirm50.py) · [Tests](test_confirm50.py) · [Shell](c_50.sh) |
 
 The negative runs cover 123 scenarios once for 0.37. Each later stage runs its fault scenarios under two scheduling orders and two port-name patterns. A passing negative run means the diagnostic stopped at the intended error address.
 
@@ -335,7 +344,7 @@ Send A and B, receive A, then send C while B waits. Require B before C and depth
 
 ### 0.41-DetachMember
 
-**Offline pass, hardware pending.** After the child exits cleanly, the parent calls `mach_port_move_member` with the private receive right and a null destination. A fresh `mach_port_get_set_status` must succeed and replace the count sentinel with zero. The parent then checks the original request queue and worker markers. The success target is `0x00007a84`, with LR `0x0000a40c` and status 4.
+**Offline and G4 preparation passed.** After the child exits cleanly, the parent calls `mach_port_move_member` with the private receive right and a null destination. A fresh `mach_port_get_set_status` must succeed and replace the count sentinel with zero. The parent then checks the original request queue and worker markers. The success target is `0x00007a84`, with LR `0x0000a40c` and status 4.
 
 | Stop | Meaning |
 | --- | --- |
@@ -344,3 +353,28 @@ Send A and B, receive A, then send C while B waits. Require B before C and depth
 | `0x7a80` | The set still had members or the count was never written |
 
 The 0.41 checkpoint SHA-256 is `785b2047b8d09b7099efb7db4455463ef6e9c2e16fc9a4bcea38d8ae84ea798b`. The model exercises both membership calls, including a simulated successful removal that leaves the port in the set.
+
+### 0.42–0.49 · Reusing one private port
+
+- **0.42–0.43** checked direct delivery to a detached port and verified that its former set timed out while a message waited. A second 0.43 installation refused to overwrite the existing directory. An in-place check matched the generated checkpoint, library and script.
+- **0.44–0.45** moved the same receive right back into the set, validated and released the single-member list and received a new token through the set.
+- **0.46–0.47** checked delivery order and appended C while B waited behind the first receive.
+- **0.48–0.49** checked the message count after refill and then after each remaining delivery. The final receive had to time out.
+
+The earlier G4 installers requested modes `0645`, `0646` and `0647` for the 0.45, 0.46 and 0.47 launch scripts. The last two modes permit writes by other users. The G4 still reported those modes at 0.50, although all three contents matched their packages. Leave those older scripts unused. The 0.48 and later installers request `0644` for their own script. The 0.50 verifier checks all three installed modes.
+
+### 0.50-RejoinConfirm
+
+**[Passed on the iBook G3](../CHANGELOG.md#050-rejoinconfirm--passed).** After the child exits cleanly, the parent exercises the detached port and rejoins it to the original set. It sends A and B, receives A and appends C. It checks depths 2, 1 and 0 around delivery of B and C and requires the exact timeout from a further 25 ms receive.
+
+An empty queue and a missing member can both produce a timeout. The parent therefore reads the set again without moving the port. It clears both output slots before each query, requires exactly one entry bearing the original name and releases the returned array. These checks establish membership at the two sample times. They do not monitor it continuously.
+
+The G4 and offline checkpoint SHA-256 was `c5917a10f3afeea9a4f6504e140733fcee2ca285b5cb3ca1af3f9532b1a5d850`. The hardware PC and exception subcode were both `0x000066a0`, with LR `0x0000a40c` and raw wait status `0x00000004`. The supervisor finished. The earlier 0.49 target `0x00007cd0` cannot identify a 0.50 pass.
+
+| Stop | Meaning |
+| --- | --- |
+| `0x156dc` | Rejoining the port failed |
+| `0x156e0`–`0x156f0` | Membership query, count, array, member name or release failed at either check |
+| `0x156f4`–`0x156fc` | Status query, returned length or queue depth failed |
+| `0x15650` | Delivery ID missing or out of order |
+| `0x15654` | Final receive returned data or an unexpected error |

@@ -38,6 +38,6 @@ The 0.30 and 0.31 checks also inject a failed allocation, a stale final reply an
 
 The simulator starts at selected diagnostic routines with initialized state. Mach calls, scheduling, memory mappings and imported functions are modeled. It does not boot the kernel, run dyld or emulate a complete iBook. Use hardware to confirm new OS behavior and timing.
 
-## Replaying later builds through 0.41
+## Replaying later builds through 0.50
 
-The same command also builds 0.37 through 0.41 in memory from the verified 0.36 checkpoint. The capture predates these images. The replay uses the pinned output hashes in each builder and runs the modeled success and failure paths. Only 0.40 has a separate hardware result in this group. Its stop at `0x0000a420` and LR `0x0000a40c` matched the iBook. See the [stage table](../diagnostics/README.md#private-queue-checkpoints) for the evidence behind each build.
+The same command also builds 0.37 through 0.50 in memory from the verified 0.36 checkpoint. The capture predates these images. The replay uses the pinned output hashes in each builder and runs the modeled success and failure paths. The iBook ran 0.40 and 0.50 in this group. Replay matched the observed stops at `0x0000a420` and `0x000066a0` respectively, with LR `0x0000a40c` in both runs. For 0.50 the model also checks the depth sequence and the final membership query and release. See the [stage table](../diagnostics/README.md#private-queue-checkpoints) for the evidence behind each build.

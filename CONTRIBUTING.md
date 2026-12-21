@@ -2,7 +2,7 @@
 
 ## Keeping hardware results and source in sync
 
-After the 0.41 update, publish at each 0.10 version milestone, starting with 0.50, 0.60 and 0.70. Batch verified changes into one update per affected branch. Run offline tests for every version. Plan routine hardware checks about every 0.10, with the next one around 0.50.
+At each hourly review, compare verified work with the latest branch contents and the last successful sync. Skip duplicate updates. Group changes by 0.10 milestone and publish one batch per affected branch. After 0.50 the next routine checkpoints are 0.60 and 0.70. Run offline tests for every version and plan routine hardware checks about every 0.10.
 
 Distinguish offline simulation, G4 preparation and G3 hardware results. Preserve other contributors' changes, never force-push and verify each updated branch.
 

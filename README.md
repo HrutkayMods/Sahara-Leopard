@@ -2,13 +2,11 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-**Latest hardware result · 0.40-QueueDrain passed on an 800 MHz iBook G3**
+**Latest hardware result · [0.50-RejoinConfirm passed on an 800 MHz iBook G3](CHANGELOG.md#050-rejoinconfirm--passed)**
 
-The guarded copy of `launchd` sent three messages to one private port. It received them in order even when a third message arrived while the second was waiting. A final receive timed out as expected. The supervisor reported the [planned stop at `0x0000a420`](CHANGELOG.md#040-queuedrain--passed).
+The diagnostic removed a private port from its set, received a message directly and rejoined the same port. The set then delivered three messages in order. Once the queue drained, a fresh membership check confirmed that the original port was still the only member.
 
-The iBook can run an interactive Bash console. Full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
-
-**In development · [0.41-DetachMember](diagnostics/README.md#041-detachmember)** passed the offline bench. The parent removes the drained port after the client exits and checks that the demand set has no members. Physical confirmation is pending.
+The iBook can run an interactive Bash console. The supervisor remains at PID 1 and service callbacks stay disabled. Full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
 
 ## What runs on the iBook?
 
@@ -21,6 +19,8 @@ The Sahara supervisor stays at PID 1. Each of these tests replaces the diagnosti
 - **[0.40-QueueDrain](diagnostics/README.md#040-queuedrain)** exercised the queue cycle, ordering, refill and final timeout together. Versions 0.37–0.39 were checked offline and installed on the G4.
 
 ## Explore the source
+
+The [0.41–0.50 test record](diagnostics/README.md#private-queue-checkpoints) distinguishes offline simulation and G4 preparation from the combined 0.50 run on the iBook.
 
 | Area | What you'll find |
 | --- | --- |
