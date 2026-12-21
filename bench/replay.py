@@ -35,6 +35,9 @@ import test_refill47
 import test_depth48
 import test_drain49
 import test_confirm50
+import test_queued51
+import test_depth52
+import test_isolation53
 
 
 def exercise(module):
@@ -109,6 +112,9 @@ def replay(path):
             ("s48", test_depth48, 0x7ccc),
             ("s49", test_drain49, 0x7cd0),
             ("s50", test_confirm50, 0x66a0),
+            ("s51", test_queued51, 0x66a4),
+            ("s52", test_depth52, 0x66a8),
+            ("s53", test_isolation53, 0x66ac),
         ]
         for stage, module, target in later:
             image = macho_headers.inspect(module.prep.build(previous))[1]

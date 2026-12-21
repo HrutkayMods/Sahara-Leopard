@@ -8,6 +8,8 @@ The diagnostic removed a private port from its set, received a message directly 
 
 The iBook can run an interactive Bash console. The supervisor remains at PID 1 and service callbacks stay disabled. Full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
 
+**Development through [0.53-IsolationDepth](diagnostics/README.md#queued-messages-after-removal).** Offline tests and G4 preparation passed for 0.51–0.53. The model checks whether a message sent before port removal stays queued while the former set times out. All three builds await G3 testing.
+
 ## What runs on the iBook?
 
 The Sahara supervisor stays at PID 1. Each of these tests replaces the diagnostic shell with a guarded copy of `launchd` at PID 2 for one boot. The root volume stays read-only and service callbacks stay disabled.

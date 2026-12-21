@@ -28,7 +28,7 @@ class Checkpoints(unittest.TestCase):
         for script in sorted(HERE.glob('checks_*.sh')) + sorted(HERE.glob('c_*.sh')):
             stage = script.stem.split('_')[1]
             self.assertIn(stage, ('25a', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41',
-                                  '42', '43', '44', '45', '46', '47', '48', '49', '50'))
+                                  '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52', '53'))
             # Only exercise the parser. Never call exec or a mount program.
             check = 'source "$1" && _sahara%s_mount_verify "$2"' % stage
             for mounts, expected in [

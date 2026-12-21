@@ -323,6 +323,9 @@ Each builder below starts with the exact hardware-tested 0.36 image. For the lab
 | 0.48 RejoinDepth | G4 check and offline | `0x00007ccc` | 120 | 1,996 | [Plan](plan_48.py) · [Builder](prepare_depth48.py) · [Tests](test_depth48.py) · [Shell](c_48.sh) |
 | 0.49 RejoinDrain | G4 check and offline | `0x00007cd0` | 144 | 2,344 | [Plan](plan_49.py) · [Builder](prepare_drain49.py) · [Tests](test_drain49.py) · [Shell](c_49.sh) |
 | 0.50 RejoinConfirm | iBook pass | `0x000066a0` | 156 | 2,548 | [Plan](plan_50.py) · [Builder](prepare_confirm50.py) · [Tests](test_confirm50.py) · [Shell](c_50.sh) |
+| 0.51 QueuedDetach | G4 check and offline | `0x000066a4` | 180 | 3,080 | [Plan](plan_51.py) · [Builder](prepare_queued51.py) · [Tests](test_queued51.py) · [Shell](c_51.sh) |
+| 0.52 DetachDepth | G4 check and offline | `0x000066a8` | 216 | 3,604 | [Plan](plan_52.py) · [Builder](prepare_depth52.py) · [Tests](test_depth52.py) · [Shell](c_52.sh) |
+| 0.53 IsolationDepth | G4 check and offline | `0x000066ac` | 228 | 3,788 | [Plan](plan_53.py) · [Builder](prepare_isolation53.py) · [Tests](test_isolation53.py) · [Shell](c_53.sh) |
 
 The negative runs cover 123 scenarios once for 0.37. Each later stage runs its fault scenarios under two scheduling orders and two port-name patterns. A passing negative run means the diagnostic stopped at the intended error address.
 
@@ -361,7 +364,7 @@ The 0.41 checkpoint SHA-256 is `785b2047b8d09b7099efb7db4455463ef6e9c2e16fc9a4bc
 - **0.46–0.47** checked delivery order and appended C while B waited behind the first receive.
 - **0.48–0.49** checked the message count after refill and then after each remaining delivery. The final receive had to time out.
 
-The earlier G4 installers requested modes `0645`, `0646` and `0647` for the 0.45, 0.46 and 0.47 launch scripts. The last two modes permit writes by other users. The G4 still reported those modes at 0.50, although all three contents matched their packages. Leave those older scripts unused. The 0.48 and later installers request `0644` for their own script. The 0.50 verifier checks all three installed modes.
+The earlier G4 installers requested modes `0645`, `0646` and `0647` for the 0.45, 0.46 and 0.47 launch scripts. The last two modes permit writes by other users. The G4 still reported those modes at 0.53, although all three contents matched their packages. Leave those older scripts unused. The 0.48 and later installers request `0644` for their own script. The 0.50 verifier checks all three installed modes.
 
 ### 0.50-RejoinConfirm
 
@@ -378,3 +381,21 @@ The G4 and offline checkpoint SHA-256 was `c5917a10f3afeea9a4f6504e140733fcee2ca
 | `0x156f4`–`0x156fc` | Status query, returned length or queue depth failed |
 | `0x15650` | Delivery ID missing or out of order |
 | `0x15654` | Final receive returned data or an unexpected error |
+
+### Queued messages after removal
+
+**Offline simulation.** In 0.50 the diagnostic removes a port and then sends a message. The next three builds keep that test and also reverse the order after the port rejoins and its queue drains.
+
+- **0.51 QueuedDetach** sends message `0x5343` while the port belongs to the set, then removes the port and checks that the set is empty. A 25 ms receive on the former set must time out. A direct receive on the port must return the expected header, port and ID within 250 ms. A second direct probe must time out.
+- **0.52 DetachDepth** samples the queue before and after removal, then again after the direct receive and duplicate probe. The expected counts are **1 → 1 → 0**.
+- **0.53 IsolationDepth** adds a sample immediately after the former set times out and before the direct receive. The expected counts are **1 → 1 → 1 → 0**. Simulated loss or duplication during the set probe stopped at `0x000156fc`. Substituting the wrong message ID while keeping the count at one stopped at `0x00007698`. Several checks share the count failure address, so that stop alone cannot identify the sample.
+
+**G4 preparation.** Both verification passes for each build matched the offline checkpoint hash. Each installation added only its own stage folder. The G4 verified mode `0644` for the script and `0755` for the checkpoint and library in each new folder.
+
+| Build | Checkpoint SHA-256 |
+| --- | --- |
+| 0.51 | `36cea5cc42da8cc510ffbccf2ee82871349dfd6315e70d8ecca42bba0a2d2e9b` |
+| 0.52 | `5d544c80e9fb7892705fd7f3180180d36ceef4f1d6293fa938554c7da10769c1` |
+| 0.53 | `8926f3df8efb574b4b5770a800a1db8955b48415a61f0a95a705e290aa9d2808` |
+
+**iBook G3.** Execution of 0.51–0.53 remains pending. The PCs in the stage table for these builds are offline targets. [0.50](../CHANGELOG.md#050-rejoinconfirm--passed) remains the latest hardware pass.
