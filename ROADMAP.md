@@ -2,7 +2,7 @@
 
 ## Next experiment
 
-Connect a separate test client to the private `launchd` handler exercised in 0.31. Use the parent and child exchange from 0.32 as a reference. Check the reply ID, return code, queue state and child exit status while keeping service dispatch disabled and the test root read-only.
+[0.35](diagnostics/README.md#035-demandstatus) confirmed that the diagnostic can query an empty demand port set. The proposed next test adds one private receive port to the set. Verify its identity, inspect its receive status and require zero queued messages. Stop before any service callback and keep the test root read-only.
 
 ## From the console to a desktop
 

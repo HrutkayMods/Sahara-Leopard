@@ -1,0 +1,312 @@
+"""Offline PPC32 execution model for Sahara 0.35. Run with Python 3.
+The default simulates the existing handler. With a local verified s34
+image, --baseline also executes its guarded handler and worker marker check.
+No kernel, user libraries, disk writes or Apple binary files required.
+"""
+import copy, unittest, sys, hashlib
+import plan_35 as p
+import prepare_demand as prep
+U=lambda x:x&0xffffffff
+def signed(x,n=32):
+    sign=1<<(n-1)
+    return (x&(sign-1))-(x&sign)
+TIMEOUT=0x10004003
+CODE,L,SITES=p.generate()
+REAL=None
+
+def machine(fault,child,reverse=False,recycle=False):
+    # Independently chosen names in each task. Receive port 0x347 maps to
+    # index 3. Its name in the child is 811. Two reply names are modeled.
+    r=[0]*32
+    r[1]=0x40000
+    mem={0x22ab4:0x347,0x22aac:19,0x22ad4:0x70000,0x22ad8:16,0x7000c:p.HANDLER,
+         0x223c4:0x80000,0x80000:0,0x80004:1,0x22ff0:0x5341,0x22ff4:0x5342}
+    if fault in ('endpoint','dead','equal'):mem[0x22ab4]={'endpoint':0,'dead':U(-1),'equal':19}[fault]
+    if fault=='table':mem[0x22ad4]=0
+    if fault=='short':mem[0x22ad8]=15
+    if fault=='handler':mem[0x7000c]+=4
+    if fault=='worker':mem[0x22ff4]=0
+    parent=dict(reg=r,mem=mem,pc=p.START,lr=0x7ba0,cr=[False]*32,ports=[],status=None,ctr=0)
+    tasks=[parent];req=None;rep=None;polls=0;calls=0;inherited=False
+    sent=received=delivered=answers=0
+    right=None
+    request_checked=reply_checked=False
+    queries=0
+    active=True
+    mem.update({0x22ab0:37,0x223d4:0x81000,0x81000:310,0x22434:0x1f44})
+    if fault=='bad_slot':mem[0x22434]=0x1e94
+    if fault=='null_slot':mem[0x22434]=0
+    if fault=='bad_set':mem[0x22ab0]=0
+    expected= -36 if fault in ('query','bad_set') else -35 if fault in ('members','unset') else 0
+    if fault in ('bad_slot','null_slot','reroute'):expected=-303
+    base=r[1]-2304
+    def corrupt(words,group):
+        if group in ('out','req','rep') and not active:return words
+        if fault==group+'_stale':words[5]-=1
+        if fault==group+'_ahead':words[5]+=1
+        if fault.startswith(group+':'):words[int(fault.split(':')[1])]^=1
+        return words
+    def store(ptr,words):
+        for j,x in enumerate(words):m[ptr+j*4]=x
+    for cycle in range(5000):
+        for t in (tasks[::-1] if reverse else tasks[:]):
+            if t['status'] is not None:continue
+            main=t is parent
+            r,m,cr=t['reg'],t['mem'],t['cr']
+            for step in range(500):
+                pc=t['pc']
+                if pc==p.SIGNAL:
+                    assert main and r[3:5]==[20,0]
+                    r[0]=0;r[2:13]=[0xdead]*11
+                    r[3]=U(-1) if fault=='signal' else 1
+                    t['pc']=t['lr'];continue
+                if pc==p.HANDLER:
+                    assert main and calls==0 and r[3:5]==[base+128,base+1152]
+                    assert calls+1==received==sent and calls==answers==delivered
+                    assert m[r[3]+8]==right and m[r[3]+20]==137001
+                    if fault=='reroute':m[r[3]+20]=137000
+                    calls+=1
+                    if not REAL:
+                        queries=int(expected!=-303)
+                        store(r[4],[18,36,right,0,0,137100 if fault=='reroute' else 137101,0,1,U(expected)])
+                        r[3]=queries;t['pc']=t['lr'];continue
+                if pc==p.QUERY:
+                    assert main and queries==0 and calls==1 and expected!=-303
+                    assert r[3:7]==[310,m[0x22ab0],r[1]+56,r[1]+60]
+                    assert m[r[6]]==U(-1) and t['lr']==0xb848
+                    queries+=1
+                    if fault not in ('query','bad_set','unset'):
+                        m[r[6]]=3 if fault=='members' else 0
+                        m[r[5]]=0x90000 if fault=='members' else 0
+                    r[0:1]=[0xdead];r[2:13]=[0xdead]*11
+                    r[3]=15 if fault in ('query','bad_set') else 0
+                    t['pc']=t['lr'];continue
+                if pc==L['after_handler']:
+                    assert r[1]==base and r[3]==queries and calls==received
+                    assert queries==int(expected!=-303)
+                    ptr=base+1152
+                    msg=[m.get(ptr+4*j,0) for j in range(9)]
+                    assert msg[:4]==[18,36,right,0]
+                    assert msg[5:]==[137100 if fault=='reroute' else 137101,0,1,U(expected)]
+                    if fault=='unrecognized':r[3]=0
+                    if fault=='mig_error':msg[8]=U(-303)
+                    store(ptr,corrupt(msg,'out'))
+                if pc==p.MARKERS:
+                    assert main and len(tasks)==2 and tasks[1]['status']==0 and not req and not rep and polls
+                    assert sent==received==calls==answers==delivered==1
+                    assert queries==1 and expected==0
+                    assert request_checked and reply_checked and t['lr']==0xa40c
+                    assert tasks[1]['ports']==[501,502] and tasks[0]['ports']==[201]
+                    assert tasks[1]['reg'][14]==r[14]==137001
+                    if not REAL:return (0x7ac0 if fault=='worker' else p.SUCCESS),polls
+                v=(REAL.word(pc) if REAL else CODE[pc])
+                if not v:
+                    assert main
+                    return pc,polls
+                op=v>>26;rt=v>>21&31;ra=v>>16&31;rb=v>>11&31
+                u=v&65535;i=signed(u,16);xo=(v>>1)&1023
+                nxt=pc+4
+                if op in (14,15):r[rt]=U((r[ra] if ra else 0)+(i<<(16 if op==15 else 0)))
+                elif op==7:r[rt]=U(r[ra]*i)
+                elif op==31 and xo==266:r[rt]=U(r[ra]+r[rb])
+                elif op==13:
+                    r[rt]=U(r[ra]+i);x=signed(r[rt]);cr[:3]=[x<0,x>0,x==0]
+                elif op==21:
+                    assert (rb,(v>>6)&31,(v>>1)&31)==(26,6,29)
+                    r[ra]=(r[rt]>>8)*4
+                elif op==31 and xo==23:
+                    assert main and r[ra]+4<=m[0x22ad8] and r[rb]
+                    r[rt]=m[r[ra]+r[rb]]
+                elif v==0x7c0802a6:r[0]=t['lr']
+                elif v==0x7c0803a6:t['lr']=r[0]
+                elif v==0x4e800020:nxt=t['lr']
+                elif v==0x4c9e0020:
+                    if not cr[30]:nxt=t['lr']
+                elif v==0x4d9d0020:
+                    if cr[29]:nxt=t['lr']
+                elif op==37:
+                    addr=r[ra]+i;m[addr]=r[rt];r[ra]=addr
+                elif op in (46,47):
+                    for j in range(rt,32):
+                        addr=r[ra]+i+4*(j-rt)
+                        if op==46:r[j]=m[addr]
+                        else:m[addr]=r[j]
+                elif op==34:
+                    assert i==3
+                    r[rt]=m[r[ra]]&255
+                elif op==40:
+                    addr=r[ra]+i
+                    assert addr%4==2
+                    r[rt]=m[addr-2]&65535
+                elif op==32:r[rt]=m[r[ra]+i]
+                elif op==36:
+                    assert base-384<=r[ra]+i<base+2304
+                    m[r[ra]+i]=r[rt]
+                elif op==24:r[ra]=r[rt]|u
+                elif op==28:
+                    r[ra]=r[rt]&u;cr[:3]=[False,r[ra]!=0,r[ra]==0]
+                elif op==31 and xo==444:
+                    r[ra]=r[rt]|r[rb]
+                    if v&1:
+                        x=signed(r[ra]);cr[:3]=[x<0,x>0,x==0]
+                elif op==31 and xo==467:t['ctr']=min(3,r[rt])
+                elif op in (10,11) or (op==31 and xo in (0,32)):
+                    x=r[ra];y=r[rb] if op==31 else u if op==10 else U(i)
+                    if op!=10 and not (op==31 and xo==32):x,y=signed(x),signed(y)
+                    ix=rt&28;cr[ix:ix+3]=[x<y,x>y,x==y]
+                elif op==16:
+                    if rt==16:
+                        t['ctr']-=1;take=t['ctr']!=0
+                    else:
+                        assert rt in (4,5,12,13)
+                        take=(rt&8!=0)==cr[ra]
+                    if take:nxt=pc+i
+                elif op==18:
+                    if v&1:t['lr']=nxt
+                    nxt=pc+signed(v&0x3fffffc,26)
+                elif v==0x44000002:break
+                else:raise AssertionError((hex(pc),hex(v)))
+                t['pc']=nxt
+            else:raise AssertionError('instruction budget')
+            n=signed(r[0]);t['pc']=pc+8
+            assert n in (SITES[pc] if isinstance(SITES[pc],tuple) else (SITES[pc],))
+            def error(code):
+                t['pc']=pc+4;r[3]=code
+            if n==20:r[3]=(1 if fault=='pid' else 2) if main else child
+            elif n==39:r[3]=(99 if fault=='ppid' else 1) if main else (9 if fault=='orphan' else 2)
+            elif n==-26:
+                name=(200 if main else 500)+len(t['ports'])+1
+                t['ports'].append(name)
+                r[3]=0 if fault=='port%d'%name else name
+            elif n==-28:r[3]=310 if main else 801
+            elif n==2:
+                assert main and inherited and len(tasks)==1
+                if fault=='fork':error(35);continue
+                c=copy.deepcopy(t);c['ports']=[];c['reg'][3:5]=[2,1]
+                r[3:5]=[child,0];tasks.append(c)
+            elif n==1:
+                assert not main
+                t['status']=r[3]
+            elif n==7:
+                assert main and r[3:7]==[child,base+96,1,0]
+                polls+=1
+                if fault=='eintr' and polls==1:error(4);continue
+                if fault=='wait':error(10);continue
+                if fault=='wrongpid':r[3]=66;continue
+                status=tasks[1]['status']
+                if status is None or fault in ('stuck','timer'):r[3]=0
+                else:
+                    r[3]=child;m[r[4]]=4 if fault=='killed' else status<<8
+            elif n==-31:
+                ptr,opt,size,cap,port,ms,notify=r[3:10]
+                assert ptr==base+(1152 if main and size==36 else 128) and notify==0
+                assert opt==((17 if size else 0)|(258 if port else 0))
+                assert cap==(1024 if port else 0)
+                if size:
+                    assert ms==2000
+                    msg=[m[ptr+j] for j in range(0,size,4)]
+                    r[3]=0
+                    if size==52:
+                        assert main and port==201 and msg==[0x80001513,52,310,201,0,3410,1,0x347,0,0x1400,0,0,4]
+                        if fault=='set':r[3]=TIMEOUT;continue
+                        inherited=True
+                        store(ptr,corrupt([0x1200,36,0,201,0,3510,0,0,0],'set'))
+                    elif not main and size==36:
+                        assert port==501 and inherited and msg==[0x1513,36,801,501,0,3409,0,0,4]
+                        if fault=='get':r[3]=TIMEOUT;continue
+                        store(ptr,corrupt([0x1200 if fault=='simple' else 0x80001200,40,0,501,0,3509,1,
+                                           0 if fault=='null' else 811,0,0x1100],'get'))
+                    elif not main:
+                        assert not req and not rep and sent==delivered and sent==0
+                        assert not port and msg==[0x1513,24,811,502,0,137001]
+                        if fault=='send' and active:r[3]=1;continue
+                        right=920 if recycle else 1177
+                        sent+=1
+                        req=corrupt([0x1112,24,0 if active and fault=='noreply' else right,0x347,0,msg[5]],'req')
+                    else:
+                        assert calls==answers+1 and not port and not rep
+                        assert msg==[18,36,right,0,0,137101,0,1,0]
+                        if fault=='reply' and active:r[3]=1;continue
+                        answers+=1
+                        rep=corrupt([0x1200,36,0,502,0]+msg[5:],'rep')
+                elif ms==25:
+                    assert port==(19 if main else 502)
+                    assert calls==answers==delivered==1
+                    if main:request_checked=True
+                    else:reply_checked=True
+                    r[3]=0 if fault==('extra_req' if main else 'extra_rep') else TIMEOUT
+                elif ms==50:
+                    assert main and port==201
+                    r[3]=0 if fault=='timer' else TIMEOUT
+                elif main:
+                    assert port==19 and ms==6000
+                    if fault=='missing':r[3]=TIMEOUT
+                    elif req:
+                        store(ptr,req);r[3]=0;req=None;received+=1
+                    elif tasks[1]['status'] is not None:r[3]=TIMEOUT
+                    else:t['pc']=pc
+                else:
+                    assert port==502 and ms==5000
+                    if (fault=='lost' and rep) or (polls and not rep):r[3]=TIMEOUT
+                    elif rep:
+                        store(ptr,rep);r[3]=0;rep=None;delivered+=1
+                    else:t['pc']=pc
+            else:raise AssertionError(n)
+    raise AssertionError("scheduler budget")
+
+cases={'identity':'pid ppid','signal':'signal','endpoint':'endpoint equal dead',
+       'table':'table short handler','ports':'port201','set_port':'set','fork':'fork',
+       'client1':'port501 port502 orphan get simple null','client3':'send','client4':'lost missing',
+       'client6':'extra_rep','server2':'noreply','server3':'unrecognized bad_slot null_slot reroute mig_error','kernel':'query bad_set','members':'members unset',
+       'server4':'reply','wait':'wait wrongpid','timer':'timer','timeout':'stuck',
+       'status':'killed','queue':'extra_req'}
+errors={fault:L[k] for k,line in cases.items() for fault in line.split()}
+errors['worker']=0x7ac0
+for group,indices,key in [('set',[1,2,3,5,8],'set_port'),('get',[1,2,3,5,6,9],'client1'),
+                          ('req',[0,1,3,5],'server2'),('out',[0,1,2,3,5,8],'server3'),
+                          ('rep',[0,1,2,3,5,8],'client4')]:
+    errors.update({'%s:%d'%(group,k):L[key] for k in indices})
+
+for group,key in [('req','server2'),('out','server3'),('rep','client4')]:
+    for change in ('_stale','_ahead'):
+        errors[group+change]=L[key]
+class TestDemand(unittest.TestCase):
+    def test_image(self):
+        self.assertEqual(len(CODE),393)
+        self.assertEqual(prep.digest(CODE.__getitem__,CODE),prep.AFTER)
+        self.assertEqual(CODE[0x7ab8],0x4182297c)
+        self.assertEqual(CODE[p.SUCCESS],0)
+        self.assertEqual(set(SITES),{a for a,x in CODE.items() if x==0x44000002})
+        self.assertFalse(set(CODE).intersection(prep.prev.TRAPS))
+    def test_route(self):
+        self.assertEqual(p.REQUEST,137001)
+        self.assertEqual(CODE[0x208c],0x4c9e0020)
+        self.assertEqual(CODE[0x2010],0x409e0020)
+        self.assertEqual(CODE[0x2058],0x2c021f44)
+        self.assertEqual(CODE[0x2060],0x4bfffee5)
+        self.assertEqual(CODE[0x7ae4],0)
+        self.assertEqual(CODE[0xa438],0)
+        self.assertFalse(set(CODE).intersection((0xb6e0,0x665c,0x6f10,0x93f0)))
+        self.assertEqual(CODE[0xb858],0x41820120)
+        self.assertEqual(CODE[0xb844+4],0x2c030000)
+    def test_good(self):
+        for pid in (3,5,54321):
+            for fault in ('','eintr'):
+                for reverse in (True,False):
+                    for recycle in (True,False):
+                        with self.subTest(pid=pid,fault=fault,reverse=reverse,recycle=recycle):
+                            self.assertEqual(machine(fault,pid,reverse,recycle)[0],p.SUCCESS)
+    def test_faults(self):
+        for fault,want in errors.items():
+            with self.subTest(fault=fault):
+                got,polls=machine(fault,5)
+                self.assertEqual(hex(got),hex(want))
+                if fault=='stuck':self.assertEqual(polls,160)
+if __name__=='__main__':
+    if len(sys.argv)==3 and sys.argv[1]=='--baseline':
+        data=prep.mh.read_blob(sys.argv[2])
+        if hashlib.sha256(data).hexdigest()!=prep.FILES[0][1]:sys.exit('Need verified s34')
+        REAL=prep.mh.inspect(prep.build(data))[1]
+        del sys.argv[1:]
+    print("24 positive and %d negative scenarios"%len(errors))
+    unittest.main()

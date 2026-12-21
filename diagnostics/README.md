@@ -6,14 +6,14 @@ The lab uses a G4 booted from its own disk to prepare copies on a separate FireW
 
 Use a lowercase `s` followed by the stage number for test folders from 0.29 onward. Starting with 0.30, name the G3 shell script `c.sh` in the package, installer, verification checks and test instructions.
 
-From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. For 0.32, enter these commands separately.
+From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a prepared 0.35 test volume, enter these commands separately. Wait for the ready prompt before the second command.
 
 ```sh
-source /s32/c.sh
-s32 acc
+source /s35/c.sh
+s35 acc
 ```
 
-Leave existing installations unchanged. For 0.31 use `source /s31/c.sh` followed by `s31 acc`. For 0.29 use `source /s29/checks.sh` followed by `s29 accepted`. For 0.28 use `source /Sahara28/checks.sh`.
+Leave existing installations unchanged. For 0.32 use `source /s32/c.sh` followed by `s32 acc`. For 0.31 use `source /s31/c.sh` followed by `s31 acc`. For 0.29 use `source /s29/checks.sh` followed by `s29 accepted`. For 0.28 use `source /Sahara28/checks.sh`.
 
 ## File guide
 
@@ -32,7 +32,7 @@ The stage scripts were organized for source review by sharing baseline helpers a
 
 ## Reading a result
 
-For the intentional stops through 0.31, a pass requires the right build, the expected fault PC and exception subcode, raw wait status 4 and a completed supervisor run. An early stop or a different address is useful evidence. Record it before rebooting. The interactive supervisor has no overall timeout. [0.32](#032-crossprocess) instead requires a clean exit and an explicit pass line.
+For the intentional stops through 0.31 and in 0.33–0.35, a pass requires the right build, the expected fault PC and exception subcode, raw wait status 4 and a completed supervisor run. An early stop or a different address is useful evidence. Record it before rebooting. The interactive supervisor has no overall timeout. [0.32](#032-crossprocess) instead requires a clean exit and an explicit pass line.
 
 ## 0.26-Loop
 
@@ -238,3 +238,48 @@ A fault, a missing pass line or a nonzero wait status requires investigation. Re
 The G4 verified the installed executable and shell script in `/s32`, the 0.31 checkpoint, the mount helpers, all ten compatibility libraries and the 0.8 supervisor. The executable SHA-256 was `70817dc50dc213e1989cc437fdf0f712031107691bd151769eb192e36f08a25c`.
 
 The [offline tests](test_cross.py) rebuild the image in memory, check its digest against the G4 result and simulate the generated instructions with two task namespaces. They cover normal exits, an interrupted wait and 41 failure scenarios. The simulation models Mach traps and port inheritance. The [hardware log](../CHANGELOG.md#032-crossprocess--passed) records the separate iBook run.
+
+## 0.33-Handler
+
+**Passed on the 800 MHz iBook G3.** This stage builds on the 0.31 checkpoint and uses the port inheritance pattern tested in 0.32. A child sends a 24-byte request with ID `0x5326` to the private handler at `0x93a0`. The expected 36-byte reply has ID `0x538a` and result `MIG_BAD_ID` (`-303`). This confirms that the handler can reject an unknown request and reply to a separate process. The iBook stopped at [`0x00007ae4`](../CHANGELOG.md#033-handler--passed).
+
+[Instruction plan](plan_33.py) · [Builder](prepare_handler.py) · [Shell checks](c_33.sh) · [Offline tests](test_handler.py)
+
+## 0.34-HandlerSeries
+
+**Passed on the 800 MHz iBook G3.** Starting from 0.33, one child sends 16 requests with IDs `0x5326` through `0x5335`. Each request supplies a fresh send-once right to the same reply port. Both processes check the rejection code and the corresponding reply ID, from `0x538a` through `0x5399`. The iBook stopped at [`0x0000a438`](../CHANGELOG.md#034-handlerseries--passed).
+
+[Instruction plan](plan_34.py) · [Builder](prepare_handler_series.py) · [Shell checks](c_34.sh) · [Offline tests](test_handler_series.py)
+
+## 0.35-DemandStatus
+
+**Passed on the 800 MHz iBook G3.** The 0.35 copy accepts one internal request, `137001` (`0x21729`). It checks the Mach Interface Generator (MIG) table entry at `0x22434` and calls the selected stub at `0x1f44` directly. The guarded routine at `0xb80c` calls `_mach_port_get_set_status` at `0xb844`. It must see kernel success and zero members before returning. Service callbacks remain disabled.
+
+The client verifies a 36-byte reply with ID `137101` (`0x2178d`) and a zero result. Only the server checks the count. The iBook reached [`0x0000a434`](../CHANGELOG.md#035-demandstatus--passed). Two earlier stops identify problems with the query.
+
+| Stop | Meaning |
+| --- | --- |
+| `0x0000b884` | The member count was nonzero or the query left the count untouched. |
+| `0x0000b888` | The kernel returned an error while reading the port set. |
+
+[Instruction plan](plan_35.py) · [Builder](prepare_demand.py) · [Shell checks](c_35.sh) · [Offline tests](test_demand.py)
+
+## Verifying 0.33 through 0.35
+
+In all three runs, the 0.8 supervisor stayed at PID 1. The child had to verify its reply queue was empty and exit with status zero. The parent checked the child status, its own request queue and both worker markers before the deliberate stop. Each empty-queue check requested a 25 ms receive timeout. The supervisor's raw wait status of 4 describes the parent. Match the loaded path, fault PC and exception subcode to the [hardware log](../CHANGELOG.md) for the specific version.
+
+Each builder requires the exact input checkpoint listed below, the matching library, the earlier mount helpers and the original files on the test volume. The repository names the shell checks by version. For example, `c_35.sh` is the source for `/s35/c.sh`. The builders also check a local `expected-08-shell` beside the scripts. This is the patched interactive image from [the supervisor generator](../supervisor/build_shellprobe.py), produced by `gen(False, "patched")[0]`. Its SHA-256 is `4459718d356c8d02e2b666402a6780f7c9ceb714e1fc9aef374e3366556362d9`. Generated files stay outside Git.
+
+The G4 preparation and verification passes agreed on the following results. Each trace covered nine system call sites.
+
+| Stage | Input | Changed PPC words | Addresses | Call states | Checkpoint SHA-256 |
+| --- | --- | ---: | ---: | ---: | --- |
+| 0.33 | `/s31` | 367 | 1,246 | 1,509 | `81e417dbec379036940714b0d10f05270e7564ac5ffe1a39984170bf3964a43f` |
+| 0.34 | `/s33` | 251 | 1,247 | 1,510 | `463bc744848a83a5e0e09162a3dea4d64978285b7a77af07482ac64e08b58b73` |
+| 0.35 | `/s34` | 261 | 1,366 | 1,629 | `cff8938feb9b687224ba22a55cf9148cee8c986b8a1dec8fd33b7a3f3ada989a` |
+
+The default offline tests model the handler, kernel and scheduling. The three suites exercise 6, 24 and 24 success scenarios and 59, 485 and 73 failure scenarios, respectively. To include the guarded handler instructions, run the matching test script with `--baseline` and a local copy of the input checkpoint. For example, from the repository root run
+
+```sh
+python3 -B diagnostics/test_demand.py --baseline /path/to/s34/launchd-checkpoint
+```

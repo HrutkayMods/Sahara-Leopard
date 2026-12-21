@@ -2,6 +2,45 @@
 
 These are milestones from an 800 MHz iBook G3 running the Sahara Leopard test volume. They describe the paths exercised on this machine. Other G3 models remain unverified.
 
+## 0.35-DemandStatus · Passed
+
+The iBook ran [`/s35/launchd-checkpoint`](diagnostics/README.md#035-demandstatus) as PID 2. The handler recognized request `137001`, queried the demand port set and verified a count of zero. The client checked reply `137101` and a zero return code. The count stayed local to the server. No service callbacks ran.
+
+| Field | Observed |
+| --- | --- |
+| Fault PC and exception subcode | `0x0000a434` |
+| SRR1 | `0x0008f030` |
+| Link register | `0x0000a40c` |
+| Exception code | `0x00000002` |
+| Raw wait status | `0x00000004` |
+| Final line | `Sahara Leopard: supervisor finished` |
+
+## 0.34-HandlerSeries · Passed
+
+The iBook ran [`/s34/launchd-checkpoint`](diagnostics/README.md#034-handlerseries) as PID 2. The same child sent 16 unknown requests and checked all 16 rejection replies in order. It reused its reply port with a new send-once right for each exchange.
+
+| Field | Observed |
+| --- | --- |
+| Fault PC and exception subcode | `0x0000a438` |
+| SRR1 | `0x0008f030` |
+| Link register | `0x0000a42c` |
+| Exception code | `0x00000002` |
+| Raw wait status | `0x00000004` |
+| Final line | `Sahara Leopard: supervisor finished` |
+
+## 0.33-Handler · Passed
+
+The iBook ran [`/s33/launchd-checkpoint`](diagnostics/README.md#033-handler) as PID 2. A separate client used the inherited send right to reach the private handler at `0x93a0`. The handler rejected unknown request `0x5326` with `MIG_BAD_ID` (`-303`). The child verified reply `0x538a`.
+
+| Field | Observed |
+| --- | --- |
+| Fault PC and exception subcode | `0x00007ae4` |
+| SRR1 | `0x0008f030` |
+| Link register | `0x0000a428` |
+| Exception code | `0x00000002` |
+| Raw wait status | `0x00000004` |
+| Final line | `Sahara Leopard: supervisor finished` |
+
 ## 0.32-CrossProcess · Passed
 
 The G4 verified the standalone program and shell script in `/s32`. On the iBook, the shell confirmed a read-only HFS root and ran `/s32/cross-process` as PID 2 under PID 1. The child acquired the inherited send right. The parent verified the request ID and child PID, and the child checked the reply and its empty queue. The parent reaped PID 5, verified the empty request queue and exited cleanly.
@@ -14,7 +53,7 @@ The G4 verified the standalone program and shell script in `/s32`. On the iBook,
 | Exception | `No exception message captured` |
 | Final line | `Sahara Leopard: supervisor finished` |
 
-This [single round trip](diagnostics/README.md#032-crossprocess) tested a standalone parent and child. Testing a separate client against the diagnostic `launchd` handler remains ahead.
+This [single round trip](diagnostics/README.md#032-crossprocess) tested a standalone parent and child. The [0.33 test](#033-handler--passed) extended this approach to the diagnostic `launchd` handler.
 
 ## 0.31-Series · Passed
 

@@ -1,0 +1,191 @@
+#!/usr/bin/env python
+# Prepare isolated diagnostic from the exact hardware-passed 0.31 binary.
+# Python 2.5+, source files untouched.
+import os,sys,struct,getopt
+import faultmap as fm
+import macho_headers as mh
+import baseline as prev
+import plan_33 as plan
+
+STAGE="s31"
+FILES=(
+ ("s31/launchd-checkpoint","6f2f1689ff3ac0ef9d3332a3371f92d8d7c4cbdb549360a933047788ddffad7a"),
+ ("s31/libbsm.dylib","cd92a12fa11045a53f23da1592468cb69f1b19d0a3ba27d589f79fa64df9859c"),
+ ("SaharaMount24/mount","077c570ebd48bb62f8470d71155f9ce3d3204764d4c9501e66a8dd703e2226a3"),
+ ("SaharaMount24/libutil.dylib","c83d8ecc53460111e120e95becf68a48bb52f4b3fc6ec6fdb29293de418bed0b"))
+SAFE_IMPORTS=set((
+ "_socket","_fcntl$UNIX2003","_getifaddrs","_freeifaddrs","_ioctl",
+ "___error","_basename","_calloc","_free","_getpid","_getuid","_kevent",
+ "_mach_port_allocate","_mach_port_move_member","_malloc","_memcpy",
+ "_signal","_snprintf$LDBL128","_sprintf$LDBL128","_strcpy","_strdup",
+ "_strlen"))
+REPLY_RANGES = (
+    (0x2078,0x2094),
+    (0x6efc,0x6f14),
+    (0x93a0,0x9428),
+    (0x6608,0x66c0),
+)
+RANGES = REPLY_RANGES + (
+    (0x79ec,0x7a20),
+    (0x7a3c,0x7a40),
+    (0x7a68,0x7a6c),
+    (0x7a88,0x7a98),
+    (0x7b90,0x7bfc),
+    (0x74c8,0x752c),
+    (0x764c,0x7758),
+    (0x00007a98,0x00007b90),
+    (0x00015b50,0x00015be4),
+    (0x00015608,0x00015b50),
+    (0x00015488,0x00015608),
+    (0x00014fc0,0x00015488),
+    (0x00007c08,0x00007cf4),
+    (0x0000b560,0x0000b6e0),
+    (0x00008ab8,0x00008bf4),
+    (0x00009f30,0x0000a43c),
+)
+
+BEFORE = "3f6881d28159847864ec0343d3eaad5268169544e9e472b1ebc56213b4f782ec"
+AFTER = "caf867ddd07fa7eca72750fb38df557e81a4293892b1972f102ebeeede70fb9c"
+def digest(word,addresses):
+    return mh.sha("".encode("ascii").join(struct.pack(">I",word(i)) for i in sorted(addresses)))
+
+def graph_check(word,stubs):
+    """Walk from the previous socket checkpoint. Model both condition
+    outcomes, direct call/return pairs and Darwin's syscall return PCs.
+    External functions are assumed to return. No indirect dispatch."""
+    code,labels,syscalls=plan.generate()
+    if digest(word,code)!=AFTER or stubs.get(plan.SIGNAL)!="_signal":
+        raise mh.Error("wrong loop or signal stub")
+    seen=set(); states=set(); imports=set(); todo=[(0x79ec,())]
+    while todo:
+        a,stack=todo.pop()
+        if (a,stack) in states:continue
+        states.add((a,stack))
+        seen.add(a)
+        if len(stack)>16 or len(states)>10000:
+            raise mh.Error("unexpected call depth or graph size")
+        if a in stubs:
+            name=stubs[a]
+            if name not in SAFE_IMPORTS or not stack:
+                raise mh.Error("unreviewed import transfer "+name)
+            imports.add(name)
+            todo.append((stack[-1],stack[:-1]))
+            continue
+        if not any(lo<=a<hi for lo,hi in RANGES) or a%4:
+            raise mh.Error("unreviewed reachable code 0x%08x"%a)
+        w=word(a)
+        if w==0:continue
+        if w==0x4d9d0020 and a in (0x208c,0x6f0c):
+            # Conditional return on an unknown ID. Fallthrough must stop.
+            if not stack or stack[-1]!={0x208c:0x93bc,0x6f0c:0x93e8}[a] or word(a+4)!=0:
+                raise mh.Error("unexpected ID test return or fallthrough")
+            todo.extend([(stack[-1],stack[:-1]),(a+4,stack)])
+            continue
+        if w==0x4e800020:
+            if not stack or stack[-1]==0x7ba0:
+                raise mh.Error("unexpected return from top level or receive routine")
+            todo.append((stack[-1],stack[:-1]))
+            continue
+        op=w>>26
+        if op==17:
+            if w!=0x44000002 or a not in syscalls:
+                raise mh.Error("unexpected syscall")
+            n=syscalls[a]
+            if n==1:continue
+            if n in (2,7):todo.append((a+4,stack))
+            todo.append((a+8,stack))
+            continue
+        if op==18:
+            target=fm.signed(w&0x03fffffc,26)+(0 if w&2 else a)
+            todo.append((target,stack+(a+4,) if w&1 else stack))
+        elif op==16:
+            if w&1:raise mh.Error("unexpected conditional call")
+            target=fm.signed(w&0xfffc,16)+(0 if w&2 else a)
+            todo.extend([(target,stack),(a+4,stack)])
+        elif op==19 and ((w>>1)&1023) in (16,50,528):
+            raise mh.Error("unexpected indirect branch or syscall at 0x%08x"%a)
+        else:todo.append((a+4,stack))
+
+    if imports!=SAFE_IMPORTS:
+        raise mh.Error("unexpected imports "+str(sorted(imports.symmetric_difference(SAFE_IMPORTS))))
+    if not set(labels.values()).union(syscalls).union((0x7b9c,0x93a0,0x208c,0x6f0c,0x6608,0x6678,0x66bc,0x7a98,0x7ab8)).issubset(seen):
+        raise mh.Error("incomplete path")
+    if (plan.SUCCESS,(0x7ba0,)) not in states:
+        raise mh.Error("missing success path")
+    if (0x7ba0,(0x7ba0,)) in states or seen.intersection((0x7ac4,0x7ae0,0x157a0,0x11d08,0x19da0,0x93dc,0x9408,0x66a8,0xa43c)):
+        raise mh.Error("unexpected service or old path")
+    fm.out("Checked %d addresses, %d call states, %d syscall sites."%(len(seen),len(states),len(syscalls)))
+    fm.out("Reachable imports "+", ".join(sorted(imports)))
+    return seen
+
+def build(blob):
+    _,im,sub,_=mh.inspect(blob,2)
+    code,labels,sites=plan.generate()
+    if sub!=0 or digest(im.word,code)!=BEFORE:
+        raise mh.Error("expected 0.31 PPC32 loop and marker region")
+    edits=[]
+    for a in sorted(code):
+        if not im.section(a,True) or im.section(a,True)[:2]!=("__TEXT","__text"):
+            raise mh.Error("outside PPC text")
+        edits.append((im.vm_offset(a,4),struct.pack(">I",im.word(a)),struct.pack(">I",code[a]),"0.33 handler"))
+    result=mh.apply_header(blob,edits)
+    _,after,sub2,_=mh.inspect(result,2)
+    if sub2!=0 or prev.checkpoint_points(im)!=prev.checkpoint_points(after):
+        raise mh.Error("startup layout changed")
+    if mh.apply_header(result,[(o,n,v,k) for o,v,n,k in edits])!=blob:
+        raise mh.Error("changed bytes outside plan")
+    if any(after.word(a)!=code[a] for a in code):
+        raise mh.Error("instruction mismatch")
+    for a in prev.TRAPS+(0x2090,0x6f10,0x665c,0x93c4,0x93f0,0x7ad4,0x7ad8,0x7adc,0x7ae0,0x11d08):
+        if after.word(a)!=0:raise mh.Error("missing guard at 0x%08x"%a)
+    for a,word in ((0x79ec,0x60000000),(0x7b9c,0x48002395),(0x8d7c,0x3c800001),(0x8d80,0x388493a0),(0x8ac4,0x547bd1ba)):
+        if after.word(a)!=word:raise mh.Error("unexpected setup at 0x%08x"%a)
+    graph_check(after.word,prev.stub_symbols(after))
+    fm.out("Verified %d PPC words. Handler checkpoint SHA256 "%len(edits)+mh.sha(result))
+    return result
+
+def prepare(root,output,check):
+    root=os.path.realpath(root);output=os.path.realpath(output)
+    if root!="/Volumes/SorbetG3-Test" or not os.path.isdir(root):
+        raise mh.Error("use exact external test volume")
+    if output==root or output.startswith(root+os.sep):raise mh.Error("output must be on G4 internal volume")
+    if check:
+        if not os.path.isdir(output):raise mh.Error("missing generated folder")
+    elif os.path.lexists(output):raise mh.Error("output exists; refusing overwrite")
+    pkg=os.path.dirname(os.path.realpath(__file__))
+    for name,h in (("c_33.sh","45eabcea9312b4012c9c552fff8f2a86769c4a302a999e99c974de5ab29e916b"),
+                   ("expected-08-shell","4459718d356c8d02e2b666402a6780f7c9ceb714e1fc9aef374e3366556362d9")):
+        if mh.sha(mh.read_blob(os.path.join(pkg,name)))!=h:
+            raise mh.Error("package file changed "+name)
+    inputs={}
+    for name,expected in FILES:
+        path=fm.within(root,name)
+        if path!=os.path.join(root,name):raise mh.Error("unexpected symlink "+name)
+        blob=mh.read_blob(path)
+        if mh.sha(blob)!=expected:raise mh.Error("baseline hash mismatch "+name)
+        inputs[name]=(path,blob)
+        fm.out("Verified "+name)
+    prev.load_original(root,prev.LAUNCHD);prev.load_original(root,prev.BSM)
+    src,blob=inputs[STAGE+"/launchd-checkpoint"]
+    mod=build(blob)
+    bsm=inputs[STAGE+"/libbsm.dylib"][1]
+    if not check:os.mkdir(output)
+    for name,data in (("launchd-checkpoint",mod),("libbsm.dylib",bsm)):
+        path=os.path.join(output,name)
+        if check:
+            if os.path.islink(path) or mh.read_blob(path)!=data:raise mh.Error("generated copy differs "+name)
+        else:prev.write_new(path,data)
+    for path,blob in inputs.values():
+        if mh.read_blob(path)!=blob:raise mh.Error("source changed during preparation")
+    fm.out("Verification complete." if check else "Preparation complete.")
+
+def main():
+    try:
+        opts,args=getopt.getopt(sys.argv[1:],"",["root=","output=","check"])
+        d=dict(opts)
+        if args or "--root" not in d or "--output" not in d:raise mh.Error("provide --root and --output")
+        prepare(d["--root"],d["--output"],"--check" in d)
+    except (IOError,OSError,mh.Error,fm.FormatError,ValueError,struct.error):
+        fm.out("ERROR: "+str(sys.exc_info()[1]));return 1
+    return 0
+if __name__=="__main__":sys.exit(main())
