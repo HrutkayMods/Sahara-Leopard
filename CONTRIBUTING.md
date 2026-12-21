@@ -2,7 +2,9 @@
 
 ## Keeping hardware results and source in sync
 
-Update GitHub in the same work session as each new experiment, fix or hardware result.
+Each hour, compare verified project work with the latest branch contents and the last successful sync. Batch unpublished source, fixes, findings and test results into one update per affected branch. Skip the update when nothing meaningful has changed.
+
+Distinguish offline simulation, G4 preparation and G3 hardware results. Preserve other contributors' changes, never force-push and verify each updated branch.
 
 - Use `development` for an experiment. Commit its source, expected result and test notes together. Label simulated results and pending hardware tests explicitly.
 - Record an unexpected stop with the version, target address, actual fault PC and wait status. Keep the failed result visible when documenting the fix.

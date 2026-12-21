@@ -1,8 +1,10 @@
 # Roadmap
 
-## Next experiment
+## Hardware checkpoints
 
-[0.35](diagnostics/README.md#035-demandstatus) confirmed that the diagnostic can query an empty demand port set. The proposed next test adds one private receive port to the set. Verify its identity, inspect its receive status and require zero queued messages. Stop before any service callback and keep the test root read-only.
+[0.36-IdleMember](diagnostics/README.md#036-idlemember) verified one idle demand port on the iBook. Dispatch of queued work remains untested.
+
+Use the verified `/s36` checkpoint as the offline baseline. The next planned iBook check is around 0.40, then roughly every ten versions as appropriate. Keep intermediate experiments on `development` and label simulation results separately until hardware confirms a milestone.
 
 ## From the console to a desktop
 

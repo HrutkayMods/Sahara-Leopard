@@ -2,9 +2,9 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-**Latest hardware result · 0.35-DemandStatus passed on an 800 MHz iBook G3**
+**Latest hardware result · 0.36-IdleMember passed on an 800 MHz iBook G3**
 
-For the first time in this series, a separate client sent a request that the diagnostic copy of `launchd` recognized. The handler asked the kernel how many ports belonged to its demand port set. It verified that the set was empty and returned a successful reply to the client.
+The diagnostic copy of `launchd` added one private receive port to its demand port set. Its handler verified the port's identity, found no queued messages and released the list returned by the kernel. The client received a successful reply. The test stopped before dispatching any service work.
 
 The iBook can run an interactive Bash console. Full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
 
@@ -15,6 +15,7 @@ The Sahara supervisor stays at PID 1. Each of these tests replaces the diagnosti
 - **[0.33-Handler](diagnostics/README.md#033-handler)** connected a separate client to the private handler and verified the expected rejection of one unknown request.
 - **[0.34-HandlerSeries](diagnostics/README.md#034-handlerseries)** matched 16 consecutive requests to their replies across the two processes.
 - **[0.35-DemandStatus](diagnostics/README.md#035-demandstatus)** exercised one recognized internal request and reached the deliberate stop at `0x0000a434` after the client exited cleanly.
+- **[0.36-IdleMember](diagnostics/README.md#036-idlemember)** verified one idle port and reached the deliberate stop at `0x0000a430`.
 
 ## Explore the source
 

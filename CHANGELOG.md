@@ -2,6 +2,21 @@
 
 These are milestones from an 800 MHz iBook G3 running the Sahara Leopard test volume. They describe the paths exercised on this machine. Other G3 models remain unverified.
 
+## 0.36-IdleMember · Passed
+
+The iBook ran [`/s36/launchd-checkpoint`](diagnostics/README.md#036-idlemember) as PID 2 under the PID 1 supervisor. The demand set contained exactly the new receive port. Its queue was empty at the time of inspection. The handler released the member array, the client checked the success reply and the parent confirmed a clean client exit. Service callbacks stayed disabled.
+
+| Field | Observed |
+| --- | --- |
+| Fault PC and exception subcode | `0x0000a430` |
+| SRR1 | `0x0008f030` |
+| Link register | `0x0000a40c` |
+| Exception code | `0x00000002` |
+| Raw wait status | `0x00000004` |
+| Final line | `Sahara Leopard: supervisor finished` |
+
+The PC and subcode match the planned stop for 0.36. The previous build stopped four bytes later at `0x0000a434` with the same wait status.
+
 ## 0.35-DemandStatus · Passed
 
 The iBook ran [`/s35/launchd-checkpoint`](diagnostics/README.md#035-demandstatus) as PID 2. The handler recognized request `137001`, queried the demand port set and verified a count of zero. The client checked reply `137101` and a zero return code. The count stayed local to the server. No service callbacks ran.
