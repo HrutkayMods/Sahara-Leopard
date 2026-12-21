@@ -2,6 +2,20 @@
 
 These are milestones from an 800 MHz iBook G3 running the Sahara Leopard test volume. They describe the paths exercised on this machine. Other G3 models remain unverified.
 
+## 0.40-QueueDrain · Passed
+
+The 800 MHz iBook G3 ran [`/s40/launchd-checkpoint`](diagnostics/README.md#040-queuedrain) as PID 2 under the supervisor. The diagnostic reached its deliberate stop after the queue checks, a successful reply, clean child exit and worker checks. The console showed a code-signing warning before the loader mapped the executable. Execution continued to the expected result.
+
+| Field | Observed |
+| --- | --- |
+| Fault PC and exception subcode | `0x0000a420` |
+| Link register | `0x0000a40c` |
+| Exception code | `0x00000002` |
+| Raw wait status | `0x00000004` |
+| Final line | `Sahara Leopard: supervisor finished` |
+
+Both G4 verification passes matched the offline build. The physical result confirms the combined 0.40 path. The separate 0.37, 0.38 and 0.39 builds passed offline tests and G4 installation checks only. Service dispatch remains disabled.
+
 ## 0.36-IdleMember · Passed
 
 The iBook ran [`/s36/launchd-checkpoint`](diagnostics/README.md#036-idlemember) as PID 2 under the PID 1 supervisor. The demand set contained exactly the new receive port. Its queue was empty at the time of inspection. The handler released the member array, the client checked the success reply and the parent confirmed a clean client exit. Service callbacks stayed disabled.

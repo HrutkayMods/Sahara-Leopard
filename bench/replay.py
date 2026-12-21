@@ -1,0 +1,118 @@
+"""Offline verification of a private G4 capture using project source.
+No archive member is imported, extracted to disk or run as a native process.
+"""
+from pathlib import Path
+import argparse
+import sys
+import unittest
+import zipfile
+
+from collect import PREFIX, Stop, require, sha
+from verify_capture import verify_capture
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "diagnostics"))
+import baseline
+import early_loop
+import macho_headers
+import plan_30
+import prepare_series
+import test_cross
+import test_handler
+import test_handler_series
+import test_demand
+import test_idle
+import test_queue
+import test_order
+import test_refill
+import test_drain
+
+
+def exercise(module):
+    suite = unittest.defaultTestLoader.loadTestsFromModule(module)
+    result = unittest.TextTestRunner().run(suite)
+    require(result.testsRun and result.wasSuccessful() and not result.skipped,
+            "Incomplete simulation in " + module.__name__)
+
+
+def replay(path):
+    require(__debug__, "Run without Python optimization so assertions remain active.")
+    hashes = verify_capture(path)
+    with zipfile.ZipFile(path) as z:
+        def read(name):
+            key = PREFIX + name
+            data = z.read(key)
+            require(sha(data) == hashes[key], "Changed after verification: " + name)
+            return data
+
+        def checkpoint(stage):
+            return read(stage + "/launchd-checkpoint")
+
+        first = checkpoint("s30")
+        image = macho_headers.inspect(first)[1]
+        for address, _, replacement in plan_30.EDITS:
+            require(image.word(address) == replacement, "s30 plan mismatch")
+        previous = checkpoint("s31")
+        require(prepare_series.build(first) == previous, "s31 differs from rebuild")
+        for stage, blob, count, stop in (("s30",first,1,0x7adc), ("s31",previous,16,0x7ae0)):
+            img = macho_headers.inspect(blob)[1]
+            symbols = baseline.stub_symbols(img)
+            for flags in range(4):
+                pc = early_loop.simulate(img, symbols, count, flags)
+                require(pc == stop, stage + " modeled stop differs from hardware")
+            for fault, expected in (("allocate",0xa090), ("worker",0x7ac0), ("stale",0xa268)):
+                pc = early_loop.simulate(img, symbols, count, fault=fault)
+                require(pc == expected, stage + " missed injected fault " + fault)
+            print("%s matched the recorded iBook stop at 0x%08x." % (stage,stop))
+        test_cross.image = read("s32/cross-process")
+        exercise(test_cross)
+        output, exits, _ = test_cross.simulate("", child=5)
+        require(exits == [0,0] and "0.32 PASS" in output and "reaped child PID 0x00000005" in output,
+                "s32 failed to reproduce the recorded exchange")
+        print("s32 matched the recorded clean exit and PID 5 exchange.")
+        stages = [
+            ("s33", test_handler, 0x7ae4), ("s34", test_handler_series, 0xa438),
+            ("s35", test_demand, 0xa434), ("s36", test_idle, 0xa430)
+        ]
+        for stage, module, reference in stages:
+            data = checkpoint(stage)
+            require(module.prep.build(previous) == data, stage + " differs from rebuild")
+            module.REAL = macho_headers.inspect(data)[1]
+            exercise(module)
+            pc, _ = module.machine("", 5)
+            require(pc == reference, stage + " modeled stop differs from hardware")
+            print("%s matched the recorded iBook stop at 0x%08x." % (stage,pc))
+            previous = data
+        # Each post-capture image builds directly from the verified s36.
+        # Only s40 has a separate hardware observation in this series.
+        later = [
+            ("s37", test_queue, 0xa42c),
+            ("s38", test_order, 0xa428),
+            ("s39", test_refill, 0xa424),
+            ("s40", test_drain, 0xa420),
+        ]
+        for stage, module, target in later:
+            image = macho_headers.inspect(module.prep.build(previous))[1]
+            require(all(image.word(a) == word for a, word in module.CODE.items()),
+                    stage + " instruction plan mismatch")
+            module.REAL = image
+            exercise(module)
+            pc, _ = module.machine("", 5)
+            require(pc == target, stage + " unexpected stop")
+            if stage == "s40":
+                trace = {}
+                module.machine("", 5, trace=trace)
+                require(trace["lr"] == 0xa40c, "s40 LR differs from the iBook")
+                print("s40 matched the recorded iBook stop at 0x0000a420 and LR 0x0000a40c.")
+            else:
+                print("%s reached offline target 0x%08x." % (stage, pc))
+    print("Replay complete. Mach, scheduling and library calls were modeled.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("capture")
+    args = parser.parse_args()
+    try:
+        replay(args.capture)
+    except (OSError, Stop, macho_headers.Error, zipfile.BadZipFile) as exc:
+        parser.error(str(exc))

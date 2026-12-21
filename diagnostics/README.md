@@ -6,11 +6,11 @@ The lab uses a G4 booted from its own disk to prepare copies on a separate FireW
 
 Use a lowercase `s` followed by the stage number for test folders from 0.29 onward. Starting with 0.30, name the G3 shell script `c.sh` in the package, installer, verification checks and test instructions.
 
-From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a prepared 0.36 test volume, enter these commands separately. Wait for the ready prompt before the second command.
+From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a prepared 0.40 test volume, enter these commands separately. Wait for the ready prompt before the second command.
 
 ```sh
-source /s36/c.sh
-s36 acc
+source /s40/c.sh
+s40 acc
 ```
 
 Leave existing installations unchanged. For 0.32 use `source /s32/c.sh` followed by `s32 acc`. For 0.31 use `source /s31/c.sh` followed by `s31 acc`. For 0.29 use `source /s29/checks.sh` followed by `s29 accepted`. For 0.28 use `source /Sahara28/checks.sh`.
@@ -32,7 +32,7 @@ The stage scripts were organized for source review by sharing baseline helpers a
 
 ## Reading a result
 
-For the intentional stops through 0.31 and in 0.33–0.36, a pass requires the right build, the expected fault PC and exception subcode, raw wait status 4 and a completed supervisor run. An early stop or a different address is useful evidence. Record it before rebooting. The interactive supervisor has no overall timeout. [0.32](#032-crossprocess) instead requires a clean exit and an explicit pass line.
+For the intentional stops through 0.31 and in 0.33 and later, a pass requires the right build, the expected fault PC and exception subcode, raw wait status 4 and a completed supervisor run. An early stop or a different address is useful evidence. Record it before rebooting. The interactive supervisor has no overall timeout. [0.32](#032-crossprocess) instead requires a clean exit and an explicit pass line.
 
 ## 0.26-Loop
 
@@ -301,3 +301,33 @@ python3 -B diagnostics/test_idle.py --baseline /path/to/s35/launchd-checkpoint
 ```
 
 **Offline comparison with prior runs.** The G4 capture passed 35 known file hash checks and two PowerPC header checks. Rebuilding 0.36 from the captured 0.35 input reproduced the installed checkpoint byte for byte. Both the default model and the model using the rebuilt handler passed all 127 scenarios. The project bench reported matching outcomes for 0.30 through 0.36 against the seven existing iBook runs. These comparisons reuse earlier hardware observations. Keep captures and generated images private.
+
+
+## Private queue checkpoints
+
+Each builder below starts with the exact hardware-tested 0.36 image. For the lab packages, `c_NN.sh` is installed as `/sNN/c.sh`. The generated checkpoints, test drive contents and expected supervisor binary stay private. Run the tests directly for the standalone model or supply a private [capture](../bench/) to include the guarded handler instructions.
+
+| Stage | Evidence | Target PC | Positive cases | Negative runs | Source |
+| --- | --- | --- | ---: | ---: | --- |
+| 0.37 QueueCycle | G4 install and offline | `0x0000a42c` | 24 | 123 | [Plan](plan_37.py) · [Builder](prepare_queue.py) · [Tests](test_queue.py) · [Shell](c_37.sh) |
+| 0.38 QueueOrder | G4 install and offline | `0x0000a428` | 24 | 588 | [Plan](plan_38.py) · [Builder](prepare_order.py) · [Tests](test_order.py) · [Shell](c_38.sh) |
+| 0.39 QueueRefill | G4 install and offline | `0x0000a424` | 24 | 692 | [Plan](plan_39.py) · [Builder](prepare_refill.py) · [Tests](test_refill.py) · [Shell](c_39.sh) |
+| 0.40 QueueDrain | iBook pass | `0x0000a420` | 36 | 848 | [Plan](plan_40.py) · [Builder](prepare_drain.py) · [Tests](test_drain.py) · [Shell](c_40.sh) |
+
+The negative runs cover 123 scenarios once for 0.37. Each later stage runs its fault scenarios under two scheduling orders and two port-name patterns. A passing negative run means the diagnostic stopped at the intended error address.
+
+### 0.37-QueueCycle
+
+Send one 24-byte message and receive it through the private set. Require depths 0, 1, 0 and check the member and message header.
+
+### 0.38-QueueOrder
+
+Send two distinct IDs to the same port and check first-in, first-out delivery. Require depths 0, 1, 2, 1, 0.
+
+### 0.39-QueueRefill
+
+Send A and B, receive A, then send C while B waits. Require B before C and depths 0, 1, 2, 1, 2, 1, 0. Reversing B and C must withhold the reply.
+
+### 0.40-QueueDrain
+
+**[Passed on the iBook](../CHANGELOG.md#040-queuedrain--passed).** Repeat the refill, then issue a final receive on the demand set with a 25 ms timeout. Only the exact timeout permits the success reply. A late message stops at `0x7a38` and an unexpected error at `0x7a6c`. The model reached the same PC and LR as the hardware. The exact checkpoint SHA-256 was `2755ea7e8fb729693da1c2538212b1469d5e95de5fc2b9d1d2b09e9d006cf5a8`.

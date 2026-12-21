@@ -2,9 +2,9 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-**Latest hardware result · 0.36-IdleMember passed on an 800 MHz iBook G3**
+**Latest hardware result · 0.40-QueueDrain passed on an 800 MHz iBook G3**
 
-The diagnostic copy of `launchd` added one private receive port to its demand port set. Its handler verified the port's identity, found no queued messages and released the list returned by the kernel. The client received a successful reply. The test stopped before dispatching any service work.
+The guarded copy of `launchd` sent three messages to one private port. It received them in order even when a third message arrived while the second was waiting. A final receive timed out as expected. The supervisor reported the [planned stop at `0x0000a420`](CHANGELOG.md#040-queuedrain--passed).
 
 The iBook can run an interactive Bash console. Full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
 
@@ -16,6 +16,7 @@ The Sahara supervisor stays at PID 1. Each of these tests replaces the diagnosti
 - **[0.34-HandlerSeries](diagnostics/README.md#034-handlerseries)** matched 16 consecutive requests to their replies across the two processes.
 - **[0.35-DemandStatus](diagnostics/README.md#035-demandstatus)** exercised one recognized internal request and reached the deliberate stop at `0x0000a434` after the client exited cleanly.
 - **[0.36-IdleMember](diagnostics/README.md#036-idlemember)** verified one idle port and reached the deliberate stop at `0x0000a430`.
+- **[0.40-QueueDrain](diagnostics/README.md#040-queuedrain)** exercised the queue cycle, ordering, refill and final timeout together. Versions 0.37–0.39 were checked offline and installed on the G4.
 
 ## Explore the source
 
@@ -23,6 +24,7 @@ The Sahara supervisor stays at PID 1. Each of these tests replaces the diagnosti
 | --- | --- |
 | [Supervisor](supervisor/) | Python source that generates the standalone PowerPC console supervisor, plus an instruction simulator |
 | [Diagnostics](diagnostics/) | Mach-O inspection, overlay checks, checkpoint preparation and read-only mount checks |
+| [Test bench](bench/) | G4 collector, capture verification and PowerPC replay |
 | [Hardware log](CHANGELOG.md) | Results from the iBook, including failed runs and fixes |
 | [Roadmap](ROADMAP.md) | The next experiment and longer-term hardware goals |
 
@@ -35,6 +37,7 @@ From the repository root, use a modern Python 3 installation and Bash. The tests
 ```sh
 python3 -B -m unittest discover -s diagnostics
 python3 -B -m unittest discover -s supervisor
+python3 -B -m unittest discover -s bench
 ```
 
 ## Before experimenting on hardware

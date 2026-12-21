@@ -1,0 +1,374 @@
+"""Sahara 0.39. Emit PPC32 instructions for the private diagnostic only.
+No general service dispatch. No calls into user libraries from the child.
+Python 2.5 or later. All addresses are virtual addresses in the PPC slice.
+"""
+START, END = 0x9f30, 0xa43c
+HANDLER, SIGNAL = 0x93a0, 0x1b754
+MARKERS, SUCCESS = 0x7a98, 0xa424
+REQUEST, QUERY = 0x21729, 0x1b3e4
+ALLOCATE, MOVE, ATTR, RELEASE = 0x1b3b4, 0x1b414, 0x1b3d4, 0x1b9b4
+TOKEN, FRAME = 0x5339, 288
+FAILURES = ((-36,"kernel"),(-37,"members"),(-38,"member"),(-39,"attributes"),
+            (-40,"width"),(-41,"pending"),(-42,"release"),(-43,"token_send"),
+            (-44,"queued"),(-45,"token_receive"),(-46,"token_header"),(-47,"drain"))
+def d(op,t,a,n):
+    return (op<<26)|(t<<21)|(a<<16)|(n&65535)
+def addi(t,a,n):return d(14,t,a,n)
+def li(t,n):return addi(t,0,n)
+def lis(t,n):return d(15,t,0,n)
+def cmpi(a,n):return d(11,0,a,n)
+def cmp(a,b):return d(31,0,a,b<<11)
+def lw(t,a,n):return d(32,t,a,n)
+def sw(t,a,n):return d(36,t,a,n)
+def move(t,a):return addi(t,a,0)
+def branch(pc,target,op=0x48000000):
+    delta=target-pc
+    lim=1<<(25 if op>>26==18 else 15)
+    if delta%4 or not -lim<=delta<lim:raise ValueError("branch range")
+    return op|(delta&(2*lim-4))
+
+def generate():
+    code={};labels={};fix=[];syscalls={};cursor=[START]
+    def pc():return cursor[0]
+    def emit(*ops):
+        for op in ops:
+            if pc() in code:raise ValueError("overlap")
+            code[pc()]=op
+            cursor[0]+=4
+    def label(name):
+        if name in labels:raise ValueError(name)
+        labels[name]=pc()
+    def b(name,op=0x48000000):
+        fix.append((pc(),name,op));emit(0)
+    def eq(name):b(name,0x41820000)
+    def ne(name):b(name,0x40820000)
+    def lt(name):b(name,0x41800000)
+    def gt(name):b(name,0x41810000)
+    def call(dest):b(dest,0x48000001)
+    def sc(n,error=None):
+        emit(li(0,n));syscalls[pc()]=n;emit(0x44000002)
+        if error:b(error)
+        else:emit(0x60000000)
+    def valid(reg,bad):
+        emit(addi(10,reg,1),d(10,0,10,1));b(bad,0x40810000)
+    def port(reg,n,bad):
+        emit(li(0,n));call("port");b(bad,0x40810000);emit(move(reg,3))
+    def fields(items):
+        for j,v in enumerate(items):
+            if isinstance(v,str):reg=int(v[1:])
+            elif j==1:
+                # r5 is also the send length for the following Mach trap.
+                reg=5
+                emit(li(5,v))
+            elif v==0:reg=31
+            else:
+                reg=10
+                if v>32767:emit(lis(10,v>>16),d(24,10,10,v))
+                else:emit(li(10,v))
+            emit(sw(reg,30,4*j))
+    def check(base,items,bad):
+        for j,v in enumerate(items):
+            if v is None:continue
+            emit(lw(3,base,4*j))
+            if isinstance(v,str):emit(cmp(3,int(v[1:])))
+            else:emit(cmpi(3,v))
+            ne(bad)
+    def msg(size,recv,ms,bad,base=30,empty=False):
+        if recv:
+            emit(move(7,recv),li(8,ms))
+            if size:call("rpc")
+            else:call("receive")
+        else:
+            emit(move(3,base))
+            if base==29:emit(li(5,size))  # response built by the handler
+            call("send")
+        if empty:emit(cmp(3,22))
+        ne(bad)
+    # r30 request/RPC, r29 response, r31 zero, r22 MACH_RCV_TIMED_OUT.
+    # Keep the outgoing argument area free. No return to the service loop.
+    emit(d(37,1,1,-2304),addi(30,1,128),addi(29,1,1152),li(31,0),
+         lis(22,0x1000),d(24,22,22,0x4003))
+    sc(20);emit(cmpi(3,2));ne("identity")
+    sc(39);emit(cmpi(3,1));ne("identity")
+    # Earlier launchd initialization ignores signals. Ensure wait4 can
+    # collect this child. Change only the disposable PID 2 process.
+    emit(li(3,20),li(4,0));call(SIGNAL);emit(cmpi(3,-1));eq("signal")
+    emit(lis(18,2),lw(28,18,0x2ab4),lw(24,18,0x2aac))
+    valid(28,"endpoint");valid(24,"endpoint")
+    emit(cmp(28,24));eq("endpoint")
+    # Check the actual registration for this port before creating the child.
+    emit(0x5782d1ba,lw(12,18,0x2ad4),cmpi(12,0));eq("table")
+    emit(lw(9,18,0x2ad8),addi(0,2,4),0x7f804840);b("table",0x419d0000)
+    emit(0x7d42602e,d(10,0,10,HANDLER));ne("table")
+    port(27,-26,"ports");port(23,-28,"ports")
+    fields((0x80001513,52,"r23","r27",0,3410,1,"r28",0,0x1400,0,0,4))
+    msg(52,27,2000,"set_port")
+    check(30,(None,36,None,"r27",None,3510),"set_port")
+    # Require both a null remote port and KERN_SUCCESS.
+    emit(lw(3,30,8),lw(4,30,32),0x7c632379);ne("set_port")  # or. r3,r3,r4
+    # Exact internal request 137001 and expected reply 137101.
+    # A direct detour keeps the rest of the 0.36 client and server in place.
+    b("idle_setup")
+    label("resume")
+    emit(d(24,14,14,REQUEST),addi(19,14,100))
+    sc(2,"fork")
+    emit(move(26,3));sc(20);emit(cmpi(3,2));eq("server")
+    # A fork child gets fresh port names. Never use a name copied from PID 2.
+    label("client")
+    emit(li(18,1));lt("child_exit")
+    sc(39);emit(cmpi(3,2));ne("child_exit")
+    port(23,-28,"child_exit");port(27,-26,"child_exit")
+    emit(li(15,0x1513))
+    fields(("r15",36,"r23","r27",0,3409,0,0,4))
+    msg(36,27,2000,"child_exit")
+    check(30,(None,40,0,"r27",None,3509,1),"child_exit")
+    emit(lw(3,30,0),cmpi(3,0));b("child_exit",0x40800000)
+    emit(d(40,3,30,38),cmpi(3,0x1100));ne("child_exit")  # lhz, descriptor type and disposition
+    emit(lw(28,30,28));valid(28,"child_exit")
+    port(25,-26,"child_exit")
+    emit(cmp(25,28));eq("child_exit");emit(cmp(25,27));eq("child_exit")
+    emit(li(18,3))
+    fields(("r15",24,"r28","r25",0,"r14"))
+    msg(24,0,2000,"child_exit")
+    emit(li(18,4))
+    msg(0,25,5000,"child_exit")
+    check(30,(0x1200,36,0,"r25",None,"r19",None,None,0),"child_exit")
+    emit(li(18,6))
+    msg(0,25,25,"child_exit",empty=True)
+    emit(li(18,0))
+    label("child_exit")
+    emit(move(3,18));sc(1);emit(0)
+
+    label("server")
+    emit(cmpi(26,2));b("fork",0x40810000)
+    # r20 holds the last attempted phase until the reply has been sent.
+    emit(li(20,1))
+    msg(0,24,6000,"reap")
+    emit(li(20,2))
+    check(30,(0x1112,24,None,"r28",None,"r14"),"reap")
+    emit(lw(25,30,8));valid(25,"reap")
+    emit(li(20,3),move(3,30),move(4,29))
+    call(HANDLER)
+    label("after_handler")
+    emit(cmpi(3,1));ne("reap")  # recognized by the MIG server
+    check(29,(18,36,"r25",0,None,"r19",None,None,0),"reap")
+    emit(li(20,4),sw(31,29,16))
+    msg(36,0,2000,"reap",29)
+    emit(li(20,0))
+    label("reap")
+    emit(li(21,160))
+    label("poll")
+    emit(move(3,26),addi(4,1,96),li(5,1),li(6,0));sc(7,"waiterr")
+    emit(cmp(3,26));eq("reaped")
+    emit(cmpi(3,0));ne("wait")
+    label("pause")
+    msg(0,27,50,"timer",empty=True)
+    emit(d(13,21,21,-1));gt("poll");b("timeout")
+    label("waiterr")
+    emit(cmpi(3,4));eq("pause");b("wait")
+    label("reaped")
+    emit(lw(3,1,96))
+    for j in (1,3):
+        emit(cmpi(3,j*256));eq("client%d"%j)
+    for j in (2,3,4):
+        emit(cmpi(20,j));eq("query_failure" if j==3 else "server%d"%j)
+    for j in (4,6):
+        emit(cmpi(3,j*256));eq("client%d"%j)
+    emit(cmpi(20,1));eq("server1")
+    emit(0x7c63a379);ne("status")  # or. r3,r3,r20 checks status and phase
+    msg(0,24,25,"queue",empty=True)
+    b(MARKERS)
+    if pc()!=0xa418:raise ValueError("main layout")
+    cursor[0]=0x7ae8
+    # Small bounded trap helpers. The child does not enter dyld or libc.
+    label("send")
+    emit(li(4,17),li(6,0),li(7,0),li(8,2000));b("mach")
+    label("rpc")
+    emit(li(4,275));b("input")
+    label("receive")
+    emit(li(4,258),li(5,0))
+    label("input")
+    emit(move(3,30),li(6,1024))
+    label("mach")
+    emit(li(9,0));sc(-31);emit(cmpi(3,0),0x4e800020)
+
+    label("port")
+    syscalls[pc()]=(-26,-28)
+    emit(0x44000002,0x60000000,addi(10,3,1),d(10,0,10,1),0x4e800020)
+    for name in ('identity','signal','endpoint','table','ports','set_port','fork',
+                 'client1','client3','client4','client6',
+                 'server1','server2','server3','server4','wait','timer','timeout','status','queue'):
+        label(name);emit(0)
+    if pc()>0x7b90:raise ValueError("aux overflow")
+    # The internal routine table covers 137000 and 137001. Permit
+    # only index 1. Keep the original table reads, stack restoration,
+    # request validation and reply construction. No indirect calls.
+    code[0x208c]=0x4c9e0020                 # bnelr cr7
+    code[0x2090]=0x1d220018                 # mulli r9,r2,24
+    code[0x93c4]=addi(1,1,80)
+    code[0x2010]=branch(0x2010,0x2030,0x409e0000)  # bne cr7
+    code[0x2058]=cmpi(2,0x1f44)
+    code[0x205c]=branch(0x205c,0x2030,0x40820000)
+    code[0x2060]=branch(0x2060,0x1f44,0x48000001)
+    # The unused 137000 path has a hard stop at its original entry.
+    # Reuse its interior for pre-fork setup only. r23 is the task name,
+    # r16 the demand set and r17 the new receive right. The diagnostic
+    # makes three sends to this right without registering a callback.
+    cursor[0]=0xb6e0
+    emit(0)
+    label("idle_setup")
+    emit(lw(16,18,0x2ab0))
+    valid(16,"badset")
+    for reg in (24,28,27,23):
+        emit(cmp(16,reg));eq("badset")
+    emit(sw(31,1,100),move(3,23),li(4,1),addi(5,1,100))
+    call(ALLOCATE)
+    emit(cmpi(3,0));ne("allocate")
+    emit(lw(17,1,100));valid(17,"allocate")
+    for reg in (16,24,28,27,23):
+        emit(cmp(17,reg));eq("allocate")
+    emit(move(3,23),move(4,17),move(5,16));call(MOVE)
+    emit(cmpi(3,0));ne("move_error")
+    emit(lis(14,REQUEST>>16));b("resume")
+    if pc()!=0xb788:raise ValueError("setup overflow")
+    # Within the handler only. Count a completed send or checked receive.
+    label("advance")
+    emit(addi(29,29,1));b("read_status")
+    cursor[0]=0xb790
+    for name in ("badset","allocate","move_error"):
+        label(name);emit(0)
+    for value,name in FAILURES:
+        label(name);emit(0)
+    if pc()>0xb7d4:raise ValueError("stop overflow")
+
+    # Retain the original set query. Pass the exact set used
+    # by MOVE, zero the array pointer and retain the -1 count sentinel.
+    # Reserve 128 bytes starting at sp+128, clear of the attribute result,
+    # the saved registers and the caller. Restore the frame on every exit.
+    code[0xb828]=d(37,1,1,-FRAME)
+    code[0xb978]=addi(1,1,FRAME)
+    code[0xb818]=move(4,16)
+    code[0xb82c]=li(0,-1)
+    code[0xb830]=sw(0,1,60)
+    code[0xb834]=sw(31,1,56)
+    cursor[0]=0xb848
+    def require_zero(reg,err):
+        emit(cmpi(reg,0),li(0,err));ne(0xb978)
+    require_zero(3,-36)
+    emit(lw(9,1,60),cmpi(9,1),li(0,-37));ne(0xb978)
+    emit(lw(9,1,56),li(0,-38),d(10,0,9,4096));lt(0xb978)
+    emit(d(28,9,10,3));ne(0xb978)  # andi. r10,r9,3
+    emit(lw(4,9,0),cmp(4,17));ne(0xb978)
+    emit(li(29,0));b("read_status")
+    # Decode private errors only after reaping the child. The handler
+    # cannot send these values to the client as successful replies.
+    label("query_failure")
+    emit(lw(16,29,32))
+    for value,name in FAILURES[:7]+FAILURES[-1:]:
+        emit(cmpi(16,value));eq(name)
+    b("more_failures")
+    if pc()>0xb8d8:raise ValueError("member checks overflow")
+    for a in range(pc(),0xb8dc,4):code[a]=0   # includes old bctrl
+    cursor[0]=0xb8dc
+    label("read_status")
+    # Same PPC32 receive-status layout as the original b908 call.
+    # Each iteration reloads the validated port, poisons mps_msgcount,
+    # resets the in/out count and clears the message size before receive.
+    emit(li(0,-1),sw(0,1,104),li(0,10),lw(2,30,0x23d4),
+         li(5,2),addi(6,1,88),addi(7,1,64),sw(0,1,64),
+         lw(3,2,0),sw(31,1,132),move(4,17))
+    if pc()!=0xb908:raise ValueError("status call moved")
+    call(ATTR)
+    require_zero(3,-39)
+    emit(lw(9,1,64),cmpi(9,10),li(0,-40));ne(0xb978)
+    # r29 counts completed operations. Require depths 0, 1, 2, 1, 2, 1, 0.
+    emit(lw(9,1,104),cmpi(29,0));eq("initial");b("after_first")
+    label("release_array")
+    # Exactly one validated PPC32 name. Release only this returned
+    # array. For early errors leave all cleanup to task teardown.
+    emit(lw(2,30,0x23d4),lw(4,1,56),li(5,4),lw(3,2,0))
+    if pc()!=0xb948:raise ValueError("release call moved")
+    call(RELEASE)
+    require_zero(3,-42)
+    emit(li(0,0));b(0xb978)
+    label("initial")
+    require_zero(9,-41)
+    b("send_token")
+    label("decide")
+    emit(d(8,10,10,2));b("intermediate")
+    if pc()!=0xb978:raise ValueError("epilogue overlap")
+
+    cursor[0]=0xb7d8
+    label("more_failures")
+    for value,name in FAILURES[7:-1]:
+        emit(cmpi(16,value));eq(name)
+    b("server3")
+    label("drained")
+    require_zero(9,-47)
+    b("release_array")
+    if pc()!=0xb80c:raise ValueError("drain overflow")
+
+    cursor[0]=0xa418
+    label("after_first")
+    emit(cmpi(29,6));eq("drained");b("parity")
+    if pc()!=SUCCESS:raise ValueError("count overflow")
+
+    # The two spare words after the failure table leave the prior
+    # success PCs and the guard at 0xb7d4 intact.
+    cursor[0]=0xb7cc
+    label("parity")
+    emit(d(28,29,10,1));b("decide")
+    if pc()!=0xb7d4:raise ValueError("parity overflow")
+    for a in range(0xb6e0,0xb80c,4):code.setdefault(a,0)
+
+    # Phases 1 through 5 require 2 - (phase & 1) queued messages.
+    cursor[0]=0x6660
+    label("intermediate")
+    emit(cmp(9,10),li(0,-44));ne(0xb978)
+    emit(cmpi(29,1));eq("second");b("refill_check")
+    if pc()!=0x6678:raise ValueError("fallback overlap")
+
+    # Only reachable via the private handler. Preserve the 0x93f0
+    # stop and never enter the disabled fallback branch at 0x9408.
+    # Match IDs to their expected receive phases 2, 4 and 5.
+    cursor[0]=0x93f4
+    label("second")
+    emit(li(10,TOKEN+2));b("send_prepared")
+    label("refill_check")
+    emit(cmpi(29,3));eq("send_token");b("receive_token")
+    if pc()!=0x9408:raise ValueError("refill routing overflow")
+
+    # Use the interior of the disabled 137000 stub. Keep its entry stopped.
+    # These direct branches share the 0xb80c frame and saved LR.
+    cursor[0]=0x1e94
+    emit(0)
+    label("send_token")
+    # Phase 0 sends A. Phase 3 appends C behind the waiting B.
+    emit(addi(10,29,TOKEN))
+    label("send_prepared")
+    # MAKE_SEND as the destination, no reply right, no body.
+    emit(addi(3,1,128),li(4,20),sw(4,3,0),li(5,24),sw(5,3,4),
+         sw(17,3,8),sw(31,3,12),sw(31,3,16),sw(10,3,20))
+    call("send");emit(li(0,-43));ne("token_failure")
+    b("advance")
+    label("receive_token")
+    # Bounded receive on the SET. Check the actual local member in the header.
+    emit(sw(31,1,148))  # clear ID as well as size before each receive
+    emit(addi(3,1,128),li(4,258),li(5,0),li(6,128),move(7,16),li(8,250))
+    call("mach");emit(li(0,-45));ne("token_failure")
+    emit(li(0,-46),addi(10,29,TOKEN-2))
+    for offset,value in ((0,0x1100),(4,24),(8,0),(12,None),(20,"id")):
+        emit(lw(3,1,128+offset),cmp(3,17) if value is None else (cmp(3,10) if value=="id" else cmpi(3,value)))
+        ne("token_failure")
+    b("advance")
+    label("token_failure");b(0xb978)
+    if pc()!=0x1f44:raise ValueError("token layout")
+    for k,dest,op in fix:
+        if isinstance(dest,str):dest=labels[dest]
+        code[k]=branch(k,dest,op)
+    # All edits stay inside the verified 0.36 copy.
+    code[SUCCESS]=0
+    code[0x7ab8]=branch(0x7ab8,SUCCESS,0x41820000)
+    for a in list(range(START,END,4))+list(range(0x7ae4,0x7b90,4)):
+        code.setdefault(a,0)
+    return code,labels,syscalls

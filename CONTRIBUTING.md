@@ -2,7 +2,7 @@
 
 ## Keeping hardware results and source in sync
 
-Each hour, compare verified project work with the latest branch contents and the last successful sync. Batch unpublished source, fixes, findings and test results into one update per affected branch. Skip the update when nothing meaningful has changed.
+After the 0.41 update, publish at each 0.10 version milestone, starting with 0.50, 0.60 and 0.70. Batch verified changes into one update per affected branch. Run offline tests for every version. Plan routine hardware checks about every 0.10, with the next one around 0.50.
 
 Distinguish offline simulation, G4 preparation and G3 hardware results. Preserve other contributors' changes, never force-push and verify each updated branch.
 
@@ -13,11 +13,12 @@ Distinguish offline simulation, G4 preparation and G3 hardware results. Preserve
 
 ## Checking a change
 
-From the repository root, run both offline suites with Python 3 and Bash.
+From the repository root, run all three offline suites with Python 3 and Bash.
 
 ```sh
 python3 -B -m unittest discover -s diagnostics
 python3 -B -m unittest discover -s supervisor
+python3 -B -m unittest discover -s bench
 ```
 
 For a hardware report, include the Mac model, CPU speed, system build, exact diagnostic version and final console lines. For a deliberate stop, compare the **actual** fault PC and exception subcode with the target for that build. A matching wait status alone is insufficient.
