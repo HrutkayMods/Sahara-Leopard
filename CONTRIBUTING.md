@@ -2,7 +2,9 @@
 
 ## Keeping hardware results and source in sync
 
-At each hourly review, compare verified work with the latest branch contents and the last successful sync. Skip duplicate updates. Group changes by 0.10 milestone and publish one batch per affected branch. After 0.50 the next routine checkpoints are 0.60 and 0.70. Run offline tests for every version and plan routine hardware checks about every 0.10.
+Test every version offline. Publish at each 0.10 milestone once the physical iBook G3 result has been reviewed. Build and check the next 0.01 experiment first, then publish immediately, before its hardware results arrive. For example, a 0.70 pass triggers the 0.71 build and the branch updates together. G4 preparation alone does not trigger publication.
+
+Compare both branch tips with the last successful sync. Publish one update per affected branch and skip anything already present. If a sync is interrupted, resume only the missing steps.
 
 Distinguish offline simulation, G4 preparation and G3 hardware results. Preserve other contributors' changes, never force-push and verify each updated branch.
 

@@ -2,6 +2,22 @@
 
 These are milestones from an 800 MHz iBook G3 running the Sahara Leopard test volume. They describe the paths exercised on this machine. Other G3 models remain unverified.
 
+## 0.60-FinalDepth · Passed
+
+**iBook G3 hardware.** The supervisor stayed at PID 1 while the diagnostic shell at PID 2 ran [`/s60/launchd-checkpoint`](diagnostics/README.md#060-finaldepth). The loader continued after a code-signing warning. The checkpoint reached its deliberate stop.
+
+| Field | Observed |
+| --- | --- |
+| Fault PC and exception subcode | `0x00015858` |
+| Link register | `0x0000a40c` |
+| Exception code | `0x00000002` |
+| Raw wait status | `0x00000004` |
+| Final line | `Sahara Leopard: supervisor finished` |
+
+The combined test checked queued removal, direct receipt, a second rejoin and delivery through the set. After the last membership query and array release, the queue count was zero. This run exercised the private diagnostic with service callbacks disabled.
+
+**G4 preparation.** Both verification passes matched the offline checkpoint hash for each version from 0.51 through 0.60. Only 0.60 ran on the iBook in this group. [Stage details and hashes](diagnostics/README.md#queued-messages-after-removal) distinguish the intermediate builds.
+
 ## 0.50-RejoinConfirm · Passed
 
 **iBook G3 hardware.** The 800 MHz iBook loaded [`/s50/launchd-checkpoint`](diagnostics/README.md#050-rejoinconfirm) as PID 2 under the PID 1 supervisor. A code-signing warning appeared before the loader mapped the executable. Execution continued to the planned stop.

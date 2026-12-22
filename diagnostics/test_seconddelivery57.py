@@ -1,0 +1,1675 @@
+"""Offline PPC32 execution model for Sahara 0.57. Run with Python 3.
+The default models the MIG wrapper and executes the new PPC checks. With a local verified s36
+image, --baseline also executes its guarded handler and worker marker check.
+No kernel, user libraries, disk writes or Apple binary files required.
+"""
+import copy, unittest, sys, hashlib, zipfile
+import plan_57 as p
+import prepare_seconddelivery57 as prep
+U=lambda x:x&0xffffffff
+def signed(x,n=32):
+    sign=1<<(n-1)
+    return (x&(sign-1))-(x&sign)
+TIMEOUT=0x10004003
+CODE,L,SITES=p.generate()
+REAL=None
+
+# Independent oracle for each failure and the number of status calls
+# allowed before the handler must stop. Never derive IDs from the plan.
+IDS=(0x5339,0x533b,0x533c)
+STEPS=((0,0),(1,0),(2,0),(2,1),(3,1),(3,2),(3,3))
+DEPTHS=[0,1,2,1,2,1,0]
+PHASES=('initial','one','two','left','refill','last','end')
+ATTR_FAULTS=('attributes',)+tuple('attr_'+name for name in PHASES[1:])
+COUNT_FAULTS=('untouched',)+tuple('no_count_'+name for name in PHASES[1:])
+WIDTH_FAULTS=('short_status',)+tuple('width_'+name for name in PHASES[1:])
+EXPECT={}
+def expect(rc,queries,faults):
+    for fault in faults.split():
+        assert fault not in EXPECT
+        EXPECT[fault]=(rc,queries)
+expect(-303,0,'bad_slot null_slot reroute')
+expect(-36,0,'query')
+expect(-37,0,'members empty unset huge')
+expect(-38,0,'wrong_member null_member dead_member no_array low unaligned')
+expect(-40,1,'long_status')
+expect(-41,1,'pending full')
+expect(-42,7,'release')
+for index in range(7):
+    expect(-39,index+1,ATTR_FAULTS[index])
+    expect(-40,index+1,WIDTH_FAULTS[index])
+    expect((-41 if index==0 else -47 if index==6 else -44),index+1,COUNT_FAULTS[index])
+for suffix,at_send,at_receive in (('',1,3),('2',2,5),('3',4,6)):
+    for name in ('token_fail','token_timeout'):expect(-43,at_send,name+suffix)
+    for name in ('no_enqueue','double'):expect(-44,at_send+1,name+suffix)
+    for name in ('token_loss','receive_error'):expect(-45,at_receive,name+suffix)
+    for name in ('bad_bits','bad_length','bad_remote','bad_local','bad_id','partial','no_write'):
+        expect(-46,at_receive,name+suffix)
+expect(-44,4,'early_drain retained')
+expect(-44,6,'early_drain2 retained2')
+expect(-46,3,'reverse stale')
+expect(-46,5,'duplicate overtake replace_waiting stale_refill')
+expect(-46,6,'repeat_waiting repeat_first')
+expect(-47,7,'remains')
+
+# Check every single-bit deviation from the required Mach timeout.
+PROBE_CODES={'late_token':0,'late_unknown':0,'late_no_write':0,
+             'other_error':0x10004002,'send_timeout':0x10000004,
+             'all_ones':0xffffffff,'low_bits':0x4003}
+PROBE_CODES.update({'timeout_bit_%d'%bit:0x10004003^(1<<bit) for bit in range(32)})
+def machine(fault,child,reverse=False,recycle=False,trace=None):
+    # Independently chosen names in each task. Receive port 0x347 maps to
+    # index 3. Its name in the child is 811. Two reply names are modeled.
+    r=[0]*32
+    r[1]=0x40000
+    mem={0x22ab4:0x347,0x22aac:19,0x22ad4:0x70000,0x22ad8:16,0x7000c:p.HANDLER,
+         0x223c4:0x80000,0x80000:0,0x80004:1,0x22ff0:0x5341,0x22ff4:0x5342}
+    if fault in ('endpoint','dead','equal'):mem[0x22ab4]={'endpoint':0,'dead':U(-1),'equal':19}[fault]
+    if fault=='table':mem[0x22ad4]=0
+    if fault=='short':mem[0x22ad8]=15
+    if fault=='handler':mem[0x7000c]+=4
+    if fault=='worker':mem[0x22ff4]=0
+    parent=dict(reg=r,mem=mem,pc=p.START,lr=0x7ba0,cr=[False]*32,ports=[],status=None,ctr=0)
+    tasks=[parent];req=None;rep=None;polls=0;calls=0;inherited=False
+    sent=received=delivered=answers=0
+    right=None
+    request_checked=reply_checked=False
+    probe_result=None
+    members=[]
+    measured=[]
+    pair_ids=[]
+    queue_trace=[]
+    delivery=[]
+    rejoin=[]
+    repeat=[]
+    repeat_ids=[]
+    restored=[]
+    confirm=[]
+    queued=[]
+    samples=[]
+    direct=[]
+    isolation=None
+    detaches=rechecks=0
+    queries=0
+    active=True
+    mem.update({0x22ab0:37,0x223d4:0x81000,0x81000:310,0x22434:0x1f44})
+    if fault=='bad_slot':mem[0x22434]=0x1e94
+    if fault=='null_slot':mem[0x22434]=0
+    mem[0x22ab0]={'bad_set':0,'dead_set':U(-1),'request_set':19,'request_port':0x347,
+                  'reply_set':201,'task_set':310}.get(fault,37)
+    member_name=0xff000347 if recycle else 0x447
+    array=0x90000 if not recycle else 0xf0800000
+    allocated=moved=attrs=released=0
+    # The demand port is distinct from the client request and reply queues.
+    demand=[]
+    observed=[]
+    sends=receives=0
+    read_ids=[]
+    expected,want=EXPECT.get(fault,(0,7))
+    base=r[1]-2304
+    def corrupt(words,group):
+        if group in ('out','req','rep') and not active:return words
+        if fault==group+'_stale':words[5]-=1
+        if fault==group+'_ahead':words[5]+=1
+        if fault.startswith(group+':'):words[int(fault.split(':')[1])]^=1
+        return words
+    def store(ptr,words):
+        for j,x in enumerate(words):m[ptr+j*4]=x
+    for cycle in range(5000):
+        for t in (tasks[::-1] if reverse else tasks[:]):
+            if t['status'] is not None:continue
+            main=t is parent
+            r,m,cr=t['reg'],t['mem'],t['cr']
+            for step in range(500):
+                pc=t['pc']
+                if pc==p.SIGNAL:
+                    assert main and r[3:5]==[20,0]
+                    r[0]=0;r[2:13]=[0xdead]*11
+                    r[3]=U(-1) if fault=='signal' else 1
+                    t['pc']=t['lr'];continue
+                def returned(value):
+                    # Clobber volatile GPRs and CR fields across Mach calls.
+                    r[0]=0xdead;r[2:13]=[0xdead]*11;r[3]=value
+                    cr[:8]=[True]*8;cr[20:]=[True]*12
+                    t['pc']=t['lr']
+                if pc==p.ALLOCATE:
+                    assert main and len(tasks)==1 and inherited and not allocated
+                    assert r[3:6]==[310,1,base+100] and m[r[5]]==0
+                    allocated+=1
+                    if fault!='no_name':
+                        m[r[5]]={'dead_port':U(-1),'zero_port':0,'alias_set':37,'alias_req':0x347,
+                                 'alias_recv':19,'alias_reply':201,'alias_task':310}.get(fault,member_name)
+                    returned(5 if fault=='allocate' else 0);continue
+                if pc in (p.MOVE,p.QUERY,p.RELEASE) and rechecks==3:
+                    # Only after the last empty-set check. Reuse the first
+                    # rejoin code, but require a separate move and fresh list.
+                    assert main and tasks[1]['status']==0 and not request_checked
+                    assert confirm==['query','release'] and rejoin==['move','query','release']
+                    assert detaches==2 and samples==[1,1,1,0,0] and not demand
+                    assert r[1]==base and r[16:19]==[37,member_name,0x5343] and r[20:22]==[4,0]
+                    assert queued==['send','detach','query','isolate','receive','timeout']
+                    assert m[base+108]==0 and measured==[2,1,0]
+                    if pc==p.MOVE:
+                        assert not restored and not members and out not in m
+                        assert t['lr']==0x15564 and r[3:6]==[310,member_name,37]
+                        restored.append('move')
+                        if fault not in ('again_move','again_noop'):members.append(member_name)
+                        returned({'again_move':12,'again_after':5,'again_high':U(-1)}.get(fault,0))
+                    elif pc==p.QUERY:
+                        assert restored==['move'] and t['lr']==0x1558c
+                        assert r[3:7]==[310,37,base+112,base+116]
+                        assert m[base+112]==0 and m[base+116]==U(-1)
+                        restored.append('query')
+                        if fault=='again_extra':members.append(0x997)
+                        if fault=='again_other':members[:]=[0x997]
+                        if fault!='again_unwritten':m[r[6]]=AGAIN_COUNTS.get(fault,len(members))
+                        again={'again_reuse':out,'again_first':prior_array}.get(fault,0xe3009000 if recycle else 0x97000)
+                        assert again not in m
+                        if members and fault!='again_no_ptr':
+                            m[r[5]]={'again_low':4092,'again_null':0,'again_odd':again+1,
+                                     'again_half':again+2,'again_bad':U(-1)}.get(fault,again)
+                            m[again]=AGAIN_NAMES.get(fault,members[0])
+                        returned({'again_query':15,'again_qhigh':0x80000000,'again_qmax':U(-1)}.get(fault,0))
+                    else:
+                        assert restored==['move','query'] and t['lr']==0x156d0
+                        assert r[3:6]==[310,again,4] and m[base+112]==again
+                        assert members==[member_name] and m[base+116]==1 and m[again]==member_name
+                        restored.append('release')
+                        rc={'again_release':5,'again_rhigh':U(-1)}.get(fault,0)
+                        if not rc:del m[again]
+                        returned(rc)
+                    continue
+                if pc==p.MOVE and confirm:
+                    assert main and confirm==['query','release'] and not request_checked
+                    assert detaches==rechecks==1 and queued==['send'] and members==[member_name]
+                    assert r[1]==base and t['lr']==0xb638 and r[3:6]==[310,member_name,0]
+                    assert r[18]==0x5343 and r[20]==1 and tasks[1]['status']==0
+                    assert samples==[1] and demand==[[20,24,member_name,0,0,0x5343]]
+                    queued.append('detach')
+                    detaches+=1
+                    if fault not in ('qd_move','qd_stale'):members.remove(member_name)
+                    if fault=='qd_loss':demand.clear()
+                    if fault=='qd_double':demand.append(demand[0][:])
+                    if fault=='qd_old':demand[0][5]=0x5342
+                    if fault=='qd_replay':demand[0][5]=0x5347
+                    returned({'qd_move':12,'qd_move_after':5,'qd_move_high':U(-1)}.get(fault,0))
+                    continue
+                if pc==p.QUERY and confirm and rechecks==2:
+                    # Re-read membership after both zero samples. This query
+                    # cannot substitute for either earlier removal check.
+                    assert main and detaches==2 and not request_checked and not demand
+                    assert confirm==['query','release'] and tasks[1]['status']==0
+                    assert samples==[1,1,1,0,0] and r[20:22]==[4,0]
+                    assert queued==['send','detach','query','isolate','receive','timeout']
+                    assert r[1]==base and t['lr']==0xb698 and r[3:7]==[310,37,base+104,base+108]
+                    assert m[base+104]==0 and m[base+108]==U(-1)
+                    assert m[base+1168]==0 and m[base+120]==10
+                    rechecks+=1
+                    if fault!='dc_unwritten':m[r[6]]=DC_COUNTS.get(fault,len(members))
+                    if members:m[r[5]]=array
+                    if fault=='dc_noise':m[r[5]]=0xdeadbeef
+                    returned(DC_ERRORS.get(fault,0))
+                    continue
+                if pc==p.QUERY and confirm:
+                    assert main and detaches==2 and rechecks==1 and queued==['send','detach']
+                    assert r[1]==base and t['lr']==0xb698 and r[3:7]==[310,37,base+104,base+108]
+                    assert m[base+104]==0 and m[base+108]==U(-1) and not request_checked
+                    queued.append('query')
+                    rechecks+=1
+                    if fault=='qd_other':members.append(0x997)
+                    if fault!='qd_unwritten':m[r[6]]=QD_COUNTS.get(fault,len(members))
+                    if members:m[r[5]]=array
+                    if fault=='qd_noise':m[r[5]]=0xdeadbeef
+                    returned({'qd_query':15,'qd_query_high':U(-1)}.get(fault,0))
+                    continue
+                if pc==p.MOVE and detaches:
+                    assert main and detaches==rechecks==1 and not rejoin and not members
+                    assert not demand and direct==['send','receive','timeout'] and isolation==TIMEOUT
+                    assert tasks[1]['status']==0 and released==1 and not request_checked
+                    assert r[1]==base and t['lr']==0x15564 and r[3:6]==[310,member_name,37]
+                    rejoin.append('move')
+                    if fault not in ('join_error','join_noop'):members.append(member_name)
+                    returned({'join_error':12,'join_after_error':5,'join_high':U(-1)}.get(fault,0))
+                    continue
+                if pc==p.QUERY and rejoin and delivery:
+                    assert main and not confirm and not request_checked and r[20]==1
+                    assert rejoin==['move','query','release'] and tasks[1]['status']==0
+                    assert delivery==['send','send','receive','send','receive','receive','timeout']
+                    assert measured==[2,1,0] and not demand and members==[member_name]
+                    assert pair_ids==[0x5345,0x5346,0x5347] and m[base+108]==0
+                    assert r[1]==base and t['lr']==0x1558c and r[3:7]==[310,37,base+112,base+116]
+                    assert m[base+112]==0 and m[base+116]==U(-1)
+                    confirm.append('query')
+                    if fault=='final_extra':members.append(0x997)
+                    if fault=='final_detached':members.clear()
+                    if fault=='final_other':members[:]=[0x997]
+                    if fault!='final_no_count':
+                        m[base+116]=FINAL_COUNTS.get(fault,len(members))
+                    out=prior_array if fault=='final_reuse' else (0xe2008000 if recycle else 0x96000)
+                    assert out not in m
+                    if members and fault!='final_no_ptr':
+                        m[base+112]={'final_low':4092,'final_null':0,'final_odd':out+2,
+                                     'final_unaligned':out+1,'final_bad':U(-1)}.get(fault,out)
+                        m[out]=FINAL_NAMES.get(fault,members[0])
+                    returned({'final_error':15,'final_high':0x80000000,'final_max':U(-1)}.get(fault,0))
+                    continue
+                if pc==p.RELEASE and confirm:
+                    assert main and confirm==['query'] and not request_checked and r[20]==1
+                    assert r[1]==base and t['lr']==0x156d0 and r[3:6]==[310,out,4]
+                    assert m[base+112]==out and m[base+116]==1 and m[out]==member_name
+                    assert members==[member_name] and not demand
+                    confirm.append('release')
+                    rc={'final_release':5,'final_release_high':U(-1)}.get(fault,0)
+                    if not rc:del m[out]
+                    returned(rc)
+                    continue
+                if pc==p.QUERY and rejoin:
+                    assert r[20]==0 and not confirm
+                    assert main and rejoin==['move'] and not request_checked
+                    assert r[1]==base and t['lr']==0x1558c
+                    assert r[3:7]==[310,37,base+112,base+116]
+                    assert m[base+112]==0 and m[base+116]==U(-1) and m[base+108]==0
+                    rejoin.append('query')
+                    if fault=='join_extra':members.append(0x997)
+                    if fault=='join_wrong':members[:]=[0x997]
+                    if fault!='join_no_count':
+                        m[base+116]={'join_huge':0x80000001,'join_zero':0}.get(fault,len(members))
+                    out=array if fault=='join_reuse' else (0xe1007000 if recycle else 0x95000)
+                    if members and fault!='join_no_ptr':
+                        m[base+112]={'join_low':4092,'join_null':0,'join_unaligned':out+1,
+                                     'join_odd':out+2,'join_dead_ptr':U(-1)}.get(fault,out)
+                        m[out]={'join_dead':U(-1),'join_null_name':0,'join_set':37,
+                                'join_alias':0x347}.get(fault,members[0])
+                    returned({'join_query_error':15,'join_query_high':0x80000000}.get(fault,0))
+                    continue
+                if pc==p.RELEASE and rejoin:
+                    assert main and rejoin==['move','query'] and not request_checked
+                    assert r[1]==base and t['lr']==0x156d0
+                    assert r[3:6]==[310,m[base+112],4] and m[base+116]==1
+                    assert members==[member_name] and m[r[4]]==member_name
+                    prior_array=r[4]
+                    rejoin.append('release')
+                    if fault!='join_release':del m[r[4]]
+                    returned({'join_release':1,'join_release_high':U(-1)}.get(fault,0))
+                    continue
+                if pc==p.MOVE and moved:
+                    assert main and len(tasks)==2 and tasks[1]['status']==0 and polls
+                    assert t['lr']==0xb638 and r[1]==base and m[base+96]==0
+                    assert probe_result==TIMEOUT and answers==delivered==released==1
+                    assert reply_checked and not request_checked and not detaches
+                    assert not demand and members==[member_name]
+                    assert r[3:6]==[310,member_name,0]
+                    detaches+=1
+                    if fault not in ('detach_error','detach_stale'):members.remove(r[4])
+                    returned({'detach_error':12,'detach_error_after':5,'detach_high':U(-1)}.get(fault,0))
+                    continue
+                if pc==p.MOVE:
+                    assert main and allocated==1 and not moved and len(tasks)==1
+                    assert r[3:6]==[310,member_name,37]
+                    moved+=1
+                    if fault!="move":members.append(r[4])
+                    returned(12 if fault=='move' else 0);continue
+                if pc==p.HANDLER:
+                    assert main and calls==0 and r[3:5]==[base+128,base+1152]
+                    assert calls+1==received==sent and calls==answers==delivered
+                    assert m[r[3]+8]==right and m[r[3]+20]==137001
+                    if fault=='reroute':m[r[3]+20]=137000
+                    calls+=1
+                    if not REAL:
+                        # Supply just the unchanged MIG wrapper, set query
+                        # prologue and epilogue. Execute all new decisions.
+                        if expected==-303:
+                            store(r[4],[18,36,right,0,0,137100 if fault=='reroute' else 137101,0,1,U(-303)])
+                            r[3]=0;t['pc']=t['lr'];continue
+                        saved=r[:]
+                        r[1]=base-432;r[30]=0x20000;r[31]=0
+                        r[3:7]=[310,r[16],r[1]+56,r[1]+60]
+                        m[r[5]]=0;m[r[6]]=U(-1)
+                        t['pc']=p.QUERY;t['lr']=0xb848;continue
+                if pc==p.QUERY and detaches:
+                    assert main and queries==1 and detaches==1 and not rechecks
+                    assert t['lr']==0xb698 and r[1]==base and not request_checked
+                    assert r[3:7]==[310,37,base+104,base+108]
+                    assert m[r[5]]==0 and m[r[6]]==U(-1)
+                    rechecks+=1
+                    if fault=='new_member':members.append(0x997)
+                    if fault!='count_missing':
+                        m[r[6]]={'count_large':0x80000000,'count_two':2}.get(fault,len(members))
+                    if fault=='zero_pointer_noise':m[r[5]]=0xdeadbeef
+                    if members:
+                        m[r[5]]=array
+                        m[array]=members[0]
+                    returned({'recheck_error':15,'recheck_high':0x80000000}.get(fault,0))
+                    continue
+                if pc==p.QUERY:
+                    assert members==[member_name]
+                    assert main and moved==1 and queries==0 and calls==1 and expected!=-303
+                    assert r[3:7]==[310,37,r[1]+56,r[1]+60] and r[17]==member_name
+                    assert m[r[5]]==0 and m[r[6]]==U(-1) and t['lr']==0xb848
+                    queries+=1
+                    if fault!='unset':m[r[6]]={'members':3,'empty':0,'huge':U(-1)}.get(fault,1)
+                    if fault!='no_array':m[r[5]]={'low':4,'unaligned':array+1}.get(fault,array)
+                    if expected not in (-36,-37):
+                        m[array]={'wrong_member':0x347,'null_member':0,'dead_member':U(-1)}.get(fault,member_name)
+                    returned(15 if fault=='query' else 0);continue
+                if pc==p.ATTR and confirm:
+                    # Record actual member queue length, independently of
+                    # any incorrect count returned by the simulated kernel.
+                    i=len(samples)
+                    assert i<5 and main and confirm==['query','release'] and not request_checked
+                    assert measured==[2,1,0] and observed==DEPTHS and tasks[1]['status']==0
+                    assert rejoin==['move','query','release'] and t['lr']==0x15a7c
+                    assert r[1]==base and r[3:8]==[310,member_name,2,base+1152,base+120]
+                    assert r[16:19]==[37,member_name,0x5343] and r[20:22]==[[1,1],[2,1],[3,1],[3,0],[4,0]][i]
+                    assert detaches==rechecks==(1 if i==0 else 2)
+                    assert members==([member_name] if i==0 else [])
+                    assert queued==['send','detach','query','isolate','receive','timeout'][:(1,3,4,5,6)[i]]
+                    assert m[base+120]==10 and m[base+1168]==U(-1)
+                    if i==4 and fault=='dd_arrival':demand.append([20,24,member_name,0,0,0x5343])
+                    samples.append(len(demand))
+                    prefix=('before_','after_','isolated_','received_','empty_')[i]
+                    sample=fault if fault.startswith(prefix) else ''
+                    value=DD_VALUES.get(sample,len(demand))
+                    if sample!=prefix+'unwritten':
+                        store(r[6],[1,4,5,5,value,0,0,0,0,0])
+                    if sample==prefix+'noise':
+                        store(r[6],[U(-1),0,0,0,value,5,2,3,1,U(-1)])
+                    m[r[7]]=DD_WIDTHS.get(sample,10)
+                    if i==1 and fault=='dd_race_loss':demand.clear()
+                    if i==1 and fault=='dd_race_double':demand.append(demand[0][:])
+                    # Race the direct receive after reading a valid depth.
+                    if i==2 and fault=='post_loss':demand.clear()
+                    if i==2 and fault=='post_double':demand.append(demand[0][:])
+                    if i==2 and fault=='post_swap':demand[0][5]=0x5342
+                    # A message arrives after a good zero sample but before the probe.
+                    if i==3 and fault=='between_arrival':
+                        demand.append([20,24,member_name,0,0,0x5343])
+                    if i==4:
+                        # Make reuse of the previous query outputs observable.
+                        m[base+104]=0x12340000
+                        m[base+108]=0
+                        if fault in ('dc_rejoin','dc_both'):members.append(member_name)
+                        if fault in ('dc_other','dc_both'):members.append(0x997)
+                    returned(DD_RETURNS.get(sample,0))
+                    continue
+                if pc==p.ATTR and rejoin:
+                    # Inspect actual delivery and queue state independently
+                    # of any synthetic kernel response for this sample.
+                    i=len(measured)
+                    assert main and rejoin==['move','query','release'] and i<3
+                    assert attrs==7 and released==1 and members==[member_name]
+                    assert delivery==['send','send','receive','send']+['receive']*i
+                    assert pair_ids==[0x5345,0x5346,0x5347][:1+i]
+                    assert r[18:20]==[0x5347,0x5346+i] and t['lr']==0x15a7c
+                    assert r[21]==2-i
+                    assert r[1]==base and r[3:8]==[310,member_name,2,base+1152,base+120]
+                    assert m[base+120]==10 and m[base+1168]==U(-1)
+                    assert m[base+116]==1 and m[base+108]==0 and not request_checked
+                    measured.append(len(demand))
+                    key=('depth_','one_','zero_')[i]
+                    sample=fault if fault.startswith(key) else ''
+                    value=DEPTH_VALUES.get(sample,len(demand))
+                    if sample!=key+'unwritten':
+                        store(r[6],[1,4,5,5,value,0,0,0,0,0])
+                    m[r[7]]=DEPTH_WIDTHS.get(sample,10)
+                    if sample==key+'noise':
+                        store(r[6],[U(-1),0,0,0,value,5,2,3,1,U(-1)])
+                    if sample=='zero_late':demand.append([20,24,member_name,0,0,0x5347])
+                    if sample in ('depth_late','one_late'):demand.append(demand[-1][:])
+                    if sample=='depth_swap':demand.reverse()
+                    if sample in ('depth_lost','one_lost'):demand.clear()
+                    returned(DEPTH_RETURNS.get(sample,0))
+                    continue
+                if pc==p.ATTR:
+                    assert main and queries==1 and attrs<7 and r[29]==attrs
+                    assert r[1]==base-432 and r[3:8]==[310,member_name,2,r[1]+88,r[1]+64]
+                    assert t['lr']==0xb90c and m[r[7]]==10 and m[r[6]+16]==U(-1)
+                    assert (sends,receives)==STEPS[attrs]
+                    if not attrs and fault in ('pending','full'):
+                        demand.extend([None]*(1 if fault=='pending' else 5))
+                    count=len(demand)
+                    observed.append(count)
+                    if fault!=COUNT_FAULTS[attrs]:
+                        store(r[6],[1,receives,sends,5,count,0,0,0,0,0])
+                    badwidth=fault==WIDTH_FAULTS[attrs] or (attrs==0 and fault=='long_status')
+                    m[r[7]]=(11 if fault=='long_status' else 9) if badwidth else 10
+                    badcall=fault==ATTR_FAULTS[attrs]
+                    attrs+=1
+                    returned(17 if badcall else 0);continue
+                if pc==p.RELEASE:
+                    assert main and attrs==7 and released==0 and expected in (0,-42)
+                    assert observed==DEPTHS and sends==receives==3 and not demand
+                    assert tuple(read_ids)==IDS
+                    assert r[3:6]==[310,array,4] and t['lr']==0xb94c
+                    released+=1
+                    if fault!='release':del m[array]
+                    returned(1 if fault=='release' else 0);continue
+                if not REAL and pc==0xb978:
+                    rc=r[0]
+                    r[:]=saved
+                    store(r[4],[18,36,right,0,0,137101,0,1,rc])
+                    r[3]=1;t['pc']=L['after_handler'];continue
+                if pc==L['after_handler']:
+                    assert r[1]==base and r[3]==queries and calls==received
+                    assert queries==int(expected!=-303)
+                    assert attrs==want,(fault,attrs,want)
+                    assert released==int(expected in (0,-42))
+                    ptr=base+1152
+                    msg=[m.get(ptr+4*j,0) for j in range(9)]
+                    assert msg[:4]==[18,36,right,0]
+                    assert msg[5:]==[137100 if fault=='reroute' else 137101,0,1,U(expected)]
+                    if fault=='unrecognized':r[3]=0
+                    if fault=='mig_error':msg[8]=U(-303)
+                    store(ptr,corrupt(msg,'out'))
+                if pc==L['probe_empty']:
+                    assert main and probe_result is None and released==1 and not answers
+                    assert r[16]==37 and r[22]==0x10004003 and r[29]==base+1152 and r[30]==base+128
+                    assert r[20]==3 and expected==0 and observed==DEPTHS and not demand
+                if pc==L['reply_ready']:
+                    assert main and probe_result==0x10004003 and r[20]==4
+                if pc in (L['unexpected_message'],L['probe_error']):
+                    assert main and not answers and polls and tasks[1]['status']==4
+                    assert probe_result is not None and probe_result!=0x10004003
+                    assert pc==(0x7a38 if probe_result==0 else 0x7a6c)
+                if pc==L['direct_send']:
+                    assert main and r[1]==base and r[30]==base+128 and r[17]==member_name
+                    assert detaches==rechecks==1 and not demand and not queued
+                    if confirm:
+                        assert confirm==['query','release'] and members==[member_name] and r[20]==1
+                        assert measured==[2,1,0] and delivery[-1]=='timeout'
+                    else:assert not members and not direct and r[20]==0
+                    assert tasks[1]['status']==0 and polls and not request_checked
+                    assert m[base+108]==0 and delivered==1 and reply_checked
+                if pc==L['direct_ready']:
+                    assert main and isolation==TIMEOUT
+                    if confirm:assert queued==['send','detach','query','isolate']
+                    else:assert direct==['send']
+                    assert not members and not request_checked and r[17]==member_name
+                if pc==L['pair_begin']:
+                    assert main and rejoin==['move','query','release'] and not delivery
+                    assert m[base+112] not in m and not demand and members==[member_name]
+                    assert m[base+116]==1 and tasks[1]['status']==0 and not request_checked
+                    assert direct==['send','receive','timeout'] and r[1]==base
+                    if fault=='delivery_scratch':store(base+128,[0xabcdecaf]*256)
+                if pc==L['request_empty']:
+                    assert repeat==['send','receive','timeout'] and repeat_ids==[0x5348]
+                    assert restored==['move','query','release'] and again not in m
+                    assert confirm==['query','release'] and r[20]==4 and out not in m
+                    assert samples==[1,1,1,0,0] and r[21]==0
+                    assert measured==[2,1,0] and m[base+1168]==0 and m[base+120]==10
+                    assert delivery==['send','send','receive','send','receive','receive','timeout'] and pair_ids==[0x5345,0x5346,0x5347]
+                    assert isolation==TIMEOUT
+                    assert direct==['send','receive','timeout'] and not demand
+                    assert detaches==2 and rechecks==3 and members==[member_name] and not request_checked
+                    assert queued==['send','detach','query','isolate','receive','timeout']
+                    assert rejoin==['move','query','release'] and m[base+112] not in m
+                    assert m[base+108]==0 and r[7]==19
+                if pc in (0x7a78,0x7a7c,0x7a80):
+                    assert main and detaches==1+int(bool(confirm)) and not request_checked
+                    assert rechecks==detaches-int(pc==0x7a78)+int(len(samples)==5)
+                if pc==p.MARKERS:
+                    assert detaches==2 and rechecks==3 and members==[member_name] and not demand
+                    assert probe_result==0x10004003
+                    assert main and len(tasks)==2 and tasks[1]['status']==0 and not req and not rep and polls
+                    assert sent==received==calls==answers==delivered==1
+                    assert allocated==moved==queries==released==1 and observed==DEPTHS and expected==0 and array not in m
+                    assert request_checked and reply_checked and t['lr']==0xa40c
+                    assert tasks[1]['ports']==[501,502] and tasks[0]['ports']==[201]
+                    assert tasks[1]['reg'][14]==r[14]==137001
+                    if not REAL:
+                        if trace is not None:
+                            trace.update(repeat=repeat[:],repeat_ids=repeat_ids[:],restored=restored[:],samples=samples[:],queued=queued[:],confirm=confirm[:],measured=measured[:],queue_trace=queue_trace[:],pair_ids=pair_ids[:],delivery=delivery[:],rejoin=rejoin[:],isolation=isolation,direct=direct[:],detaches=detaches,rechecks=rechecks,members=members[:],probe=probe_result,lr=t['lr'],depths=observed[:],ids=read_ids[:],
+                                         replies=answers,child=tasks[1]['status'])
+                        return (0x7ac0 if fault=='worker' else p.SUCCESS),polls
+                if pc in (0x1e94,0xb6e0,0xb7d4,0xb8d8,0xa420,0xa424,0xa428,0xa42c,0xa430,0xa434,0xa438):
+                    raise AssertionError("forbidden path")
+                if pc in [L[k] for _,k in p.FAILURES]:
+                    assert main and polls and tasks[1]['status']==4 and not answers
+                v=(REAL.word(pc) if REAL else CODE[pc])
+                if not v:
+                    assert main
+                    if trace is not None:
+                        trace.update(repeat=repeat[:],repeat_ids=repeat_ids[:],restored=restored[:],samples=samples[:],queued=queued[:],confirm=confirm[:],measured=measured[:],queue_trace=queue_trace[:],pair_ids=pair_ids[:],delivery=delivery[:],rejoin=rejoin[:],isolation=isolation,direct=direct[:],detaches=detaches,rechecks=rechecks,members=members[:],probe=probe_result,pc=pc,lr=t['lr'],depths=observed[:],ids=read_ids[:],
+                                     replies=answers,child=tasks[1]['status'] if len(tasks)>1 else None)
+                    return pc,polls
+                op=v>>26;rt=v>>21&31;ra=v>>16&31;rb=v>>11&31
+                u=v&65535;i=signed(u,16);xo=(v>>1)&1023
+                nxt=pc+4
+                if op in (14,15):r[rt]=U((r[ra] if ra else 0)+(i<<(16 if op==15 else 0)))
+                elif op==8:r[rt]=U(i-r[ra])  # subfic, XER carry is never consumed
+                elif op==7:r[rt]=U(r[ra]*i)
+                elif op==31 and xo==266:r[rt]=U(r[ra]+r[rb])
+                elif op==13:
+                    r[rt]=U(r[ra]+i);x=signed(r[rt]);cr[:3]=[x<0,x>0,x==0]
+                elif op==21:
+                    assert (rb,(v>>6)&31,(v>>1)&31)==(26,6,29)
+                    r[ra]=(r[rt]>>8)*4
+                elif op==31 and xo==23:
+                    assert main and r[ra]+4<=m[0x22ad8] and r[rb]
+                    r[rt]=m[r[ra]+r[rb]]
+                elif v==0x7c0802a6:r[0]=t['lr']
+                elif v==0x7c0803a6:t['lr']=r[0]
+                elif v==0x4e800020:nxt=t['lr']
+                elif v==0x4c9e0020:
+                    if not cr[30]:nxt=t['lr']
+                elif v==0x4d9d0020:
+                    if cr[29]:nxt=t['lr']
+                elif op==37:
+                    addr=r[ra]+i;m[addr]=r[rt];r[ra]=addr
+                elif op in (46,47):
+                    for j in range(rt,32):
+                        addr=r[ra]+i+4*(j-rt)
+                        if op==46:r[j]=m[addr]
+                        else:m[addr]=r[j]
+                elif op==34:
+                    assert i==3
+                    r[rt]=m[r[ra]]&255
+                elif op==40:
+                    addr=r[ra]+i
+                    assert addr%4==2
+                    r[rt]=m[addr-2]&65535
+                elif op==32:r[rt]=m[r[ra]+i]
+                elif op==36:
+                    assert base-432<=r[ra]+i<base+2304
+                    m[r[ra]+i]=r[rt]
+                elif op==24:r[ra]=r[rt]|u
+                elif op==28:
+                    r[ra]=r[rt]&u;cr[:3]=[False,r[ra]!=0,r[ra]==0]
+                elif op==31 and xo==444:
+                    r[ra]=r[rt]|r[rb]
+                    if v&1:
+                        x=signed(r[ra]);cr[:3]=[x<0,x>0,x==0]
+                elif op==31 and xo==467:t['ctr']=min(3,r[rt])
+                elif op in (10,11) or (op==31 and xo in (0,32)):
+                    x=r[ra];y=r[rb] if op==31 else u if op==10 else U(i)
+                    if op!=10 and not (op==31 and xo==32):x,y=signed(x),signed(y)
+                    ix=rt&28;cr[ix:ix+3]=[x<y,x>y,x==y]
+                elif op==16:
+                    if rt==16:
+                        t['ctr']-=1;take=t['ctr']!=0
+                    else:
+                        assert rt in (4,5,12,13)
+                        take=(rt&8!=0)==cr[ra]
+                    if take:nxt=pc+i
+                elif op==18:
+                    if v&1:t['lr']=nxt
+                    nxt=pc+signed(v&0x3fffffc,26)
+                elif v==0x44000002:break
+                else:raise AssertionError((hex(pc),hex(v)))
+                t['pc']=nxt
+            else:raise AssertionError('instruction budget')
+            n=signed(r[0]);t['pc']=pc+8
+            assert n in (SITES[pc] if isinstance(SITES[pc],tuple) else (SITES[pc],))
+            def error(code):
+                t['pc']=pc+4;r[3]=code
+            if n==20:r[3]=(1 if fault=='pid' else 2) if main else child
+            elif n==39:r[3]=(99 if fault=='ppid' else 1) if main else (9 if fault=='orphan' else 2)
+            elif n==-26:
+                name=(200 if main else 500)+len(t['ports'])+1
+                t['ports'].append(name)
+                r[3]=0 if fault=='port%d'%name else name
+            elif n==-28:r[3]=310 if main else 801
+            elif n==2:
+                assert main and inherited and len(tasks)==1 and allocated==moved==1
+                if fault=='fork':error(35);continue
+                c=copy.deepcopy(t);c['ports']=[];c['reg'][3:5]=[2,1]
+                r[3:5]=[child,0];tasks.append(c)
+            elif n==1:
+                assert not main
+                t['status']=r[3]
+            elif n==7:
+                assert main and r[3:7]==[child,base+96,1,0]
+                polls+=1
+                if fault=='eintr' and polls==1:error(4);continue
+                if fault=='wait':error(10);continue
+                if fault=='wrongpid':r[3]=66;continue
+                status=tasks[1]['status']
+                if status is None or fault in ('stuck','timer'):r[3]=0
+                else:
+                    r[3]=child;m[r[4]]=4 if fault=='killed' else status<<8
+            elif n==-31:
+                ptr,opt,size,cap,port,ms,notify=r[3:10]
+                if main and ptr==base-304:
+                    assert r[1]==base-432 and calls==1 and queries==1 and not answers and notify==0
+                    if size:
+                        assert sends in (0,1,2) and (attrs,receives,len(demand))==((1,0,0),(2,0,1),(4,1,1))[sends]
+                        assert (opt,size,cap,port,ms)==(17,24,0,0,2000)
+                        msg=[m[ptr+j] for j in range(0,24,4)]
+                        assert msg==[20,24,member_name,0,0,IDS[sends]]
+                        suffix=('','2','3')[sends]
+                        sends+=1
+                        r[3]={'token_fail'+suffix:0x10000003,'token_timeout'+suffix:0x10000004}.get(fault,0)
+                        if not r[3] and fault!='no_enqueue'+suffix:
+                            demand.append(msg)
+                            if fault=='double'+suffix:demand.append(msg[:])
+                            if sends==2:
+                                if fault=='reverse':demand.reverse()
+                                if fault=='duplicate':demand[1]=demand[0][:]
+                                if fault=='stale':demand[0][5]=0x5338
+                            if sends==3:
+                                # Perturb the queue after A has left and C joins B.
+                                if fault=='overtake':demand.reverse()
+                                if fault=='replace_waiting':demand[0]=demand[1][:]
+                                if fault=='stale_refill':demand[0][5]=0x5338
+                                if fault=='repeat_waiting':demand[1]=demand[0][:]
+                                if fault=='repeat_first':demand[1][5]=IDS[0]
+                    else:
+                        assert receives in (0,1,2) and (attrs,sends,len(demand))==((3,2,2),(5,3,2),(6,3,1))[receives]
+                        assert (opt,size,cap,port,ms)==(258,0,128,37,250)
+                        assert m[ptr+4]==m[ptr+20]==0
+                        suffix=('','2','3')[receives]
+                        receives+=1
+                        r[3]={'token_loss'+suffix:TIMEOUT,'receive_error'+suffix:0x10004002}.get(fault,0)
+                        if not r[3]:
+                            msg=demand.pop(0)
+                            if receives==1 and fault=='early_drain':demand.clear()
+                            if receives==1 and fault=='retained':demand.insert(0,msg)
+                            if receives==2 and fault=='early_drain2':demand.clear()
+                            if receives==2 and fault=='retained2':demand.insert(0,msg)
+                            if receives==3 and fault=='remains':demand.append(msg)
+                            received_token=[0x1100,msg[1],msg[3],msg[2],0,msg[5]]
+                            for j,label in enumerate(('bad_bits','bad_length','bad_remote','bad_local',None,'bad_id')):
+                                if label and fault==label+suffix:received_token[j]^=1
+                            if fault!='no_write'+suffix:
+                                store(ptr,received_token[:5] if fault=='partial'+suffix else received_token)
+                            read_ids.append(m[ptr+20])
+                    # Scratch registers are volatile across a trap.
+                    r[0]=0xdead;r[4:13]=[0xdead]*9
+                    continue
+                assert ptr==base+(1152 if main and size==36 else 128) and notify==0
+                assert opt==((17 if size else 0)|(258 if port else 0))
+                assert cap==(1024 if port else 0)
+                if main and restored and (size or port in (37,member_name)):
+                    assert restored==['move','query','release'] and again not in m
+                    assert confirm==['query','release'] and queued[-1]=='timeout'
+                    assert samples==[1,1,1,0,0] and measured==[2,1,0] and rechecks==3
+                    assert tasks[1]['status']==0 and not request_checked and not req and not rep
+                    assert r[1]==base and ptr==base+128 and members==[member_name]
+                    assert r[16:22]==[37,member_name,0x5348,0x5348,4,0] and r[22]==TIMEOUT
+                    if size:
+                        assert not repeat and not demand and t['lr']==0x15790
+                        assert (opt,size,cap,port,ms,notify)==(17,24,0,0,2000,0)
+                        msg=[m[ptr+j] for j in range(0,24,4)]
+                        assert msg==[20,24,member_name,0,0,0x5348]
+                        repeat.append('send')
+                        r[3]={'repeat_send':0x10000003,'repeat_send_timeout':0x10000004}.get(fault,0)
+                        if not r[3] and fault!='repeat_loss':
+                            demand.append(msg)
+                            if fault=='repeat_duplicate':demand.append(msg[:])
+                            if fault=='repeat_old_direct':demand[0][5]=0x5343
+                            if fault=='repeat_old_set':demand[0][5]=0x5347
+                        if fault=='repeat_scratch':store(ptr,[0xabcdef01]*256)
+                    elif ms==250:
+                        assert repeat==['send'] and t['lr']==0x15744
+                        assert (opt,size,cap,port,notify)==(258,0,1024,37,0)
+                        assert [m[ptr+j] for j in (0,4,8,12,20)]==[0,0,U(-1),0,0]
+                        repeat.append('receive')
+                        if fault=='repeat_detached':members.remove(member_name)
+                        available=bool(demand and demand[0][2] in members)
+                        r[3]={'repeat_timeout':TIMEOUT,'repeat_error':0x10004002}.get(fault,0 if available else TIMEOUT)
+                        if not r[3]:
+                            msg=demand.pop(0)
+                            words=[0x1100,msg[1],msg[3],msg[2],0,msg[5]]
+                            if fault=='repeat_set_name':words[3]=37
+                            if fault=='repeat_unused':words[4]=0xabcdef01
+                            for j in (0,1,2,3,5):
+                                for bit in range(32):
+                                    if fault=='repeat_flip_%d_%d'%(j,bit):words[j]^=1<<bit
+                            for j in range(6):
+                                if fault not in ('repeat_unwritten','repeat_skip_%d'%j):
+                                    m[ptr+4*j]=words[j]
+                            repeat_ids.append(m[ptr+20])
+                            if fault=='repeat_late':demand.append(msg[:])
+                    else:
+                        assert repeat==['send','receive'] and repeat_ids==[0x5348]
+                        assert t['lr']==0x1553c and (opt,size,cap,port,ms,notify)==(258,0,1024,37,25,0)
+                        r[3]=REPEAT_DRAIN.get(fault,0 if demand else TIMEOUT)
+                        if demand:demand.pop(0)
+                        if fault=='repeat_scratch':store(ptr,[0x12345678]*256)
+                        repeat.append('timeout' if r[3]==TIMEOUT else 'unexpected')
+                    r[0]=0xdead;r[4:13]=[0xdead]*9
+                    continue
+                if main and confirm and (size or port in (37,member_name)):
+                    assert confirm==['query','release'] and rejoin==['move','query','release']
+                    assert r[1]==base and ptr==base+128 and not req and not rep and not request_checked
+                    assert r[16:19]==[37,member_name,0x5343] and notify==0
+                    assert r[20]==(1 if size else 2 if port==37 else 3)
+                    assert samples==([] if size else [1,1] if port==37 else [1,1,1] if ms==250 else [1,1,1,0])
+                    if size:
+                        assert detaches==rechecks==1 and members==[member_name]
+                        assert not demand and not queued and t['lr']==0xb5dc
+                        assert (opt,size,cap,port,ms)==(17,24,0,0,2000)
+                        msg=[m[ptr+j] for j in range(0,24,4)]
+                        assert msg==[20,24,member_name,0,0,0x5343]
+                        queued.append('send')
+                        r[3]={'qd_send':0x10000003,'qd_send_timeout':0x10000004}.get(fault,0)
+                        if not r[3]:demand.append(msg)
+                        if fault=='dd_no_send':demand.clear()
+                        if fault=='dd_extra_send':demand.append(msg[:])
+                        # Force the second empty query to overwrite the old slots.
+                        m[base+104]=0x12340000
+                        m[base+108]=7
+                    elif port==37:
+                        assert detaches==rechecks==2 and not members and t['lr']==0xb65c
+                        assert queued==['send','detach','query'] and (opt,cap,ms)==(258,1024,25)
+                        queued.append('isolate')
+                        if fault=='qd_reattach':members.append(member_name)
+                        available=bool(demand and demand[0][2] in members)
+                        r[3]=QD_ISO.get(fault,0 if available else TIMEOUT)
+                        if not r[3] or fault=='qd_steal':
+                            msg=demand.pop(0)
+                            store(ptr,[0x1100,24,0,msg[2],0,msg[5]])
+                        if fault=='probe_double':demand.append(demand[0][:])
+                        if fault=='qd_scratch':store(ptr,[0xabcdef01]*256)
+                    elif ms==250:
+                        assert queued==['send','detach','query','isolate'] and not members
+                        assert t['lr']==0x76d8 and (opt,cap)==(258,1024)
+                        assert [m[ptr+j] for j in (0,4,8,12,20)]==[0,0,U(-1),0,0]
+                        queued.append('receive')
+                        r[3]={'qd_receive':0x10004002,'qd_in_set':0x1000400a,
+                              'qd_timeout':TIMEOUT}.get(fault,0 if demand else TIMEOUT)
+                        if not r[3]:
+                            msg=demand.pop(0)
+                            words=[0x1100,msg[1],msg[3],msg[2],0,msg[5]]
+                            if fault=='qd_wrong_port':words[3]=37
+                            for j in range(6):
+                                if fault=='qd_bad_%d'%j:words[j]^=1
+                                if fault not in ('qd_no_header','qd_skip_%d'%j):m[ptr+4*j]=words[j]
+                    else:
+                        assert not members and queued==['send','detach','query','isolate','receive']
+                        assert t['lr']==0x8b4c and (opt,cap,ms)==(258,1024,25)
+                        r[3]=QD_DRAIN.get(fault,0 if demand else TIMEOUT)
+                        if demand:demand.pop(0)
+                        queued.append('timeout' if r[3]==TIMEOUT else 'unexpected')
+                    r[0]=0xdead;r[4:13]=[0xdead]*9
+                    continue
+                if main and rejoin and (size or port==37):
+                    assert rejoin==['move','query','release'] and not request_checked
+                    assert members==[member_name] and r[1]==base and ptr==base+128
+                    assert r[16]==37 and r[17]==member_name and r[22]==TIMEOUT
+                    assert direct==['send','receive','timeout'] and not req and not rep
+                    if size:
+                        assert delivery in ([],['send'],['send','send','receive']) and t['lr']==0x15790
+                        assert (opt,size,cap,port,ms,notify)==(17,24,0,0,2000,0)
+                        assert not measured
+                        index=delivery.count("send")
+                        msg=[m[ptr+j] for j in range(0,24,4)]
+                        assert msg==[20,24,member_name,0,0,(0x5345,0x5346,0x5347)[index]]
+                        delivery.append('send')
+                        prefix=('delivery_','second_','third_')[index]
+                        r[3]={prefix+'send_error':0x10000003,prefix+'send_timeout':0x10000004}.get(fault,0)
+                        if not r[3] and fault!=prefix+'loss':
+                            demand.append(msg)
+                            if index==1:
+                                if fault=='delivery_duplicate':demand.append(msg[:])
+                                if fault=='pair_reverse':demand.reverse()
+                                if fault=='pair_first_twice':demand[1]=demand[0][:]
+                                if fault=='pair_second_twice':demand[0]=demand[1][:]
+                                if fault=='pair_none':demand.clear()
+                                if fault=='pair_old_tail':demand[1][5]=0x5342
+                                if fault=='pair_third':demand.append(demand[0][:])
+                            if index==2:
+                                if fault=='refill_overtake':demand.reverse()
+                                if fault=='refill_replace':demand[0]=demand[1][:]
+                                if fault=='refill_replay':demand[1]=demand[0][:]
+                                if fault=='refill_old':demand[-1][5]=0x5345
+                                if fault=='refill_extra':demand.append(msg[:])
+                                if fault=='refill_clear':demand.clear()
+                                if fault=='refill_drop_waiting':demand.pop(0)
+                        if fault=='pair_scratch' or (fault=='refill_scratch' and index==2):
+                            store(ptr,[0xabcdef01]*256)
+                    elif ms==250:
+                        assert delivery in (['send','send'],['send','send','receive','send'],
+                                            ['send','send','receive','send','receive']) and t['lr']==0x15744
+                        assert (opt,size,cap,port,notify)==(258,0,1024,37,0)
+                        assert [m[ptr+j] for j in (0,4,8,12,20)]==[0,0,U(-1),0,0]
+                        assert measured=={2:[],4:[2],5:[2,1]}[len(delivery)]
+                        prefix=('delivery_','second_','third_')[delivery.count('receive')]
+                        delivery.append('receive')
+                        if fault==prefix+'detached':members.remove(member_name)
+                        available=bool(demand and demand[0][2] in members)
+                        r[3]={prefix+'timeout':TIMEOUT,prefix+'error':0x10004002}.get(fault,0 if available else TIMEOUT)
+                        if not r[3]:
+                            msg=demand.pop(0)
+                            words=[0x1100,msg[1],msg[3],msg[2],0,msg[5]]
+                            if fault==prefix+'old_direct':words[5]=0x5342
+                            if fault==prefix+'old_queue':words[5]=0x533c
+                            if fault==prefix+'set_name':words[3]=37
+                            for j in range(6):
+                                if fault==prefix+'bad_%d'%j:words[j]^=1
+                                if fault not in (prefix+'unwritten',prefix+'skip_%d'%j):
+                                    m[ptr+4*j]=words[j]
+                            pair_ids.append(m[ptr+20])
+                    else:
+                        assert delivery==['send','send','receive','send','receive','receive'] and t['lr']==0x1553c
+                        assert pair_ids==[0x5345,0x5346,0x5347] and measured==[2,1,0]
+                        assert (opt,size,cap,port,ms,notify)==(258,0,1024,37,25,0)
+                        r[3]=DELIVERY_ERRORS.get(fault,0 if demand else TIMEOUT)
+                        if demand:demand.pop(0)
+                        if fault=='delivery_scratch':store(ptr,[0xfeedface]*256)
+                        delivery.append('timeout' if r[3]==TIMEOUT else 'unexpected')
+                    queue_trace.append(tuple(x[5] for x in demand))
+                    r[0]=0xdead;r[4:13]=[0xdead]*9
+                    continue
+                if main and rechecks and port==37:
+                    # One queued message on the detached right is invisible
+                    # to the empty set. Keep its queue separate from memory.
+                    assert direct==['send'] and isolation is None and not members
+                    assert not request_checked and not req and not rep and reply_checked
+                    assert answers==delivered==detaches==rechecks==1 and tasks[1]['status']==0
+                    assert r[1]==base and ptr==base+128 and t['lr']==0xb65c
+                    assert (opt,size,cap,port,ms,notify)==(258,0,1024,37,25,0)
+                    assert (r[16],r[17],r[22])==(37,member_name,TIMEOUT)
+                    assert len(demand)==(0 if fault=='direct_loss' else 2 if fault=='direct_double' else 1)
+                    assert all(msg==[20,24,member_name,0,0,0x5342] for msg in demand)
+                    if fault=='iso_reattach':members.append(member_name)
+                    readable=bool(demand and member_name in members)
+                    isolation=ISO_CODES.get(fault,0 if readable else TIMEOUT)
+                    if readable or fault=='iso_leak':
+                        msg=demand.pop(0)
+                        store(ptr,[0x1100,24,0,msg[2],0,msg[5]])
+                    elif fault=='iso_unknown':
+                        store(ptr,[0x1100,24,0,991,0,123])
+                    elif fault=='iso_steal':demand.pop(0)
+                    elif fault=='iso_replace':demand[0][5]=0x533c
+                    elif fault=='iso_scratch':
+                        store(ptr,[0xfeedface]*256)
+                    r[3]=isolation
+                    r[0]=0xdead;r[4:13]=[0xdead]*9
+                    continue
+                if main and rechecks and (size or port==member_name):
+                    assert ptr==base+128 and not request_checked and not members and not req and not rep
+                    assert tasks[1]['status']==0 and observed==DEPTHS and r[1]==base
+                    assert detaches==rechecks==1 and r[17]==member_name
+                    if size:
+                        assert not demand and not direct and t['lr']==0xb5dc
+                        assert (opt,size,cap,port,ms)==(17,24,0,0,2000)
+                        msg=[m[ptr+j] for j in range(0,24,4)]
+                        assert msg==[20,24,member_name,0,0,0x5342]
+                        direct.append('send')
+                        r[3]={'direct_send_error':0x10000003,'direct_send_timeout':0x10000004}.get(fault,0)
+                        if not r[3] and fault!='direct_loss':
+                            demand.append(msg)
+                            if fault=='direct_double':demand.append(msg[:])
+                    elif ms==250:
+                        assert direct==['send'] and t['lr']==0x76d8 and isolation==TIMEOUT
+                        assert (opt,size,cap,port)==(258,0,1024,member_name)
+                        assert [m[ptr+j] for j in (0,4,8,12,20)]==[0,0,U(-1),0,0]
+                        direct.append('receive')
+                        r[3]={'direct_rcv_error':0x10004002,'direct_in_set':0x1000400a,
+                              'direct_timeout':TIMEOUT}.get(fault,0 if demand else TIMEOUT)
+                        if not r[3]:
+                            msg=demand.pop(0)
+                            words=[0x1100,msg[1],msg[3],msg[2],0,msg[5]]
+                            if fault=='direct_stale':words[5]=IDS[-1]
+                            if fault=='direct_wrong_port':words[3]=37
+                            for j in range(6):
+                                if fault=='direct_bad_%d'%j:words[j]^=1
+                                if fault not in ('direct_unwritten','direct_skip_%d'%j):m[ptr+4*j]=words[j]
+                    else:
+                        assert direct==['send','receive'] and t['lr']==0x8b4c
+                        assert (opt,size,cap,port,ms)==(258,0,1024,member_name,25)
+                        r[3]=DRAIN_ERRORS.get(fault,0 if demand else TIMEOUT)
+                        if demand:demand.pop(0)
+                        direct.append('timeout' if r[3]==TIMEOUT else 'unexpected')
+                    r[0]=0xdead;r[4:13]=[0xdead]*9
+                    continue
+                if size:
+                    assert ms==2000
+                    msg=[m[ptr+j] for j in range(0,size,4)]
+                    r[3]=0
+                    if size==52:
+                        assert main and port==201 and msg==[0x80001513,52,310,201,0,3410,1,0x347,0,0x1400,0,0,4]
+                        if fault=='set':r[3]=TIMEOUT;continue
+                        inherited=True
+                        store(ptr,corrupt([0x1200,36,0,201,0,3510,0,0,0],'set'))
+                    elif not main and size==36:
+                        assert port==501 and inherited and msg==[0x1513,36,801,501,0,3409,0,0,4]
+                        if fault=='get':r[3]=TIMEOUT;continue
+                        store(ptr,corrupt([0x1200 if fault=='simple' else 0x80001200,40,0,501,0,3509,1,
+                                           0 if fault=='null' else 811,0,0x1100],'get'))
+                    elif not main:
+                        assert not req and not rep and sent==delivered and sent==0
+                        assert not port and msg==[0x1513,24,811,502,0,137001]
+                        if fault=='send' and active:r[3]=1;continue
+                        right=920 if recycle else 1177
+                        sent+=1
+                        req=corrupt([0x1112,24,0 if active and fault=='noreply' else right,0x347,0,msg[5]],'req')
+                    else:
+                        assert probe_result==0x10004003 and calls==answers+1 and not port and not rep
+                        assert msg==[18,36,right,0,0,137101,0,1,0]
+                        if fault=='reply' and active:r[3]=1;continue
+                        answers+=1
+                        rep=corrupt([0x1200,36,0,502,0]+msg[5:],'rep')
+                elif port==37:
+                    assert main and (opt,size,cap,ms)==(258,0,1024,25)
+                    assert ptr==base+128 and t['lr']==0x7a4c
+                    assert released==calls==1 and not answers and probe_result is None
+                    assert tuple(read_ids)==IDS and not demand and not req and not rep
+                    assert m[base+1152+20]==137101 and m[base+1152+32]==0
+                    probe_result=PROBE_CODES.get(fault,0x10004003)
+                    if fault in ('late_token','late_unknown'):
+                        # A valid extra token or an unrelated header must both fail.
+                        store(ptr,[0x1100,24,0,member_name,0,IDS[-1] if fault=='late_token' else 123])
+                    elif fault=='probe_scratch':
+                        # Overwrite every word of the receive area up to the reply.
+                        store(ptr,[0xabadcafe]*256)
+                    r[3]=probe_result
+                    r[0]=0xdead;r[4:13]=[0xdead]*9
+                elif ms==25:
+                    assert port==(19 if main else 502)
+                    assert calls==answers==delivered==1
+                    if main:request_checked=True
+                    else:reply_checked=True
+                    r[3]=0 if fault==('extra_req' if main else 'extra_rep') else TIMEOUT
+                elif ms==50:
+                    assert main and port==201
+                    r[3]=0 if fault=='timer' else TIMEOUT
+                elif main:
+                    assert port==19 and ms==6000
+                    if fault=='missing':r[3]=TIMEOUT
+                    elif req:
+                        store(ptr,req);r[3]=0;req=None;received+=1
+                    elif tasks[1]['status'] is not None:r[3]=TIMEOUT
+                    else:t['pc']=pc
+                else:
+                    assert port==502 and ms==5000
+                    if (fault=='lost' and rep) or (polls and not rep):r[3]=TIMEOUT
+                    elif rep:
+                        store(ptr,rep);r[3]=0;rep=None;delivered+=1
+                    else:t['pc']=pc
+            else:raise AssertionError(n)
+    raise AssertionError("scheduler budget")
+
+cases={'identity':'pid ppid','signal':'signal','endpoint':'endpoint equal dead',
+       'table':'table short handler','ports':'port201','set_port':'set','fork':'fork',
+       'client1':'port501 port502 orphan get simple null','client3':'send','client4':'lost missing',
+       'client6':'extra_rep','server2':'noreply','server3':'unrecognized bad_slot null_slot reroute mig_error','kernel':'query','members':'members empty unset huge',
+       'badset':'bad_set dead_set request_set request_port reply_set task_set',
+       'allocate':'allocate no_name dead_port zero_port alias_set alias_req alias_recv alias_reply alias_task',
+       'move_error':'move','member':'wrong_member null_member dead_member no_array low unaligned',
+       'server4':'reply','wait':'wait wrongpid','timer':'timer','timeout':'stuck',
+       'status':'killed','queue':'extra_req'}
+errors={fault:L[k] for k,line in cases.items() for fault in line.split()}
+for fault,(rc,_) in EXPECT.items():
+    if -47<=rc<=-39:
+        assert fault not in errors
+        errors[fault]=L[dict(p.FAILURES)[rc]]
+errors['worker']=0x7ac0
+DELIVERY_ERRORS={'delivery_late':0,'delivery_drain_error':0x10004002,
+                 'delivery_low':0x4003,'delivery_wrong_timeout':0x10000004}
+DELIVERY_ERRORS.update({'delivery_bit_%d'%bit:0x10004003^(1<<bit) for bit in range(32)})
+errors.update(dict.fromkeys(DELIVERY_ERRORS,0x15654))
+for stop,problems in [
+        (0x15798,'delivery_send_error delivery_send_timeout'),
+        (0x1579c,'delivery_loss delivery_detached delivery_timeout delivery_error'),
+        (0x150b4,'delivery_unwritten'),(0x15214,'delivery_set_name'),
+        (0x15650,'delivery_old_direct delivery_old_queue'),(0x15654,'delivery_duplicate')]:
+    errors.update(dict.fromkeys(problems.split(),stop))
+for field,stop in [(0,0x150b4),(1,0x150b4),(2,0x15214),(3,0x15214),(5,0x15650)]:
+    for how in ('skip','bad'):errors['delivery_%s_%d'%(how,field)]=stop
+for stop,problems in [
+        (0x156dc,'join_error join_after_error join_high'),
+        (0x156e0,'join_query_error join_query_high'),
+        (0x156e4,'join_no_count join_extra join_huge join_zero join_noop'),
+        (0x156e8,'join_no_ptr join_low join_null join_unaligned join_odd join_dead_ptr'),
+        (0x156ec,'join_wrong join_dead join_null_name join_set join_alias'),
+        (0x156f0,'join_release join_release_high')]:
+    errors.update(dict.fromkeys(problems.split(),stop))
+ISO_CODES={'iso_leak':0,'iso_unknown':0,'iso_no_write':0,
+           'iso_other':0x10004002,'iso_send':0x10000004,'iso_high':0xffffffff,
+           'iso_partial':0x4003}
+ISO_CODES.update({'iso_bit_%d'%i:0x10004003^(1<<i) for i in range(32)})
+errors.update({name:0x7508 if result==0 else 0x750c for name,result in ISO_CODES.items()})
+errors.update(iso_reattach=0x7508,iso_steal=0x76e4,iso_replace=0x7698)
+DRAIN_ERRORS={'direct_late':0,'direct_drain_error':0x10004002,'direct_drain_short':0x4003}
+DRAIN_ERRORS.update({'direct_bit_%d'%i:TIMEOUT^(1<<i) for i in range(32)})
+errors.update(dict.fromkeys(('direct_send_error','direct_send_timeout'),0x76e0))
+errors.update(dict.fromkeys(('direct_loss','direct_timeout','direct_rcv_error','direct_in_set'),0x76e4))
+errors.update(dict.fromkeys(('direct_unwritten','direct_wrong_port'),0x7694))
+errors['direct_stale']=0x7698
+for field in (0,1,2,3,5):
+    for problem in ('bad','skip'):
+        errors['direct_%s_%d'%(problem,field)]=0x7698 if field==5 else 0x7694
+errors['direct_double']=0x7500
+errors.update(dict.fromkeys(DRAIN_ERRORS,0x7500))
+errors.update(dict.fromkeys(('detach_error','detach_error_after','detach_high'),0x7a78))
+errors.update(dict.fromkeys(('recheck_error','recheck_high'),0x7a7c))
+errors.update(dict.fromkeys(('detach_stale','new_member','count_missing','count_large','count_two'),0x7a80))
+errors.update({name:0x7a38 if code==0 else 0x7a6c for name,code in PROBE_CODES.items()})
+for group,indices,key in [('set',[1,2,3,5,8],'set_port'),('get',[1,2,3,5,6,9],'client1'),
+                          ('req',[0,1,3,5],'server2'),('out',[0,1,2,3,5,8],'server3'),
+                          ('rep',[0,1,2,3,5,8],'client4')]:
+    errors.update({'%s:%d'%(group,k):L[key] for k in indices})
+
+for group,key in [('req','server2'),('out','server3'),('rep','client4')]:
+    for change in ('_stale','_ahead'):
+        errors[group+change]=L[key]
+# Missing A exposes B. Missing B exposes the newly queued C.
+# Missing C leaves the queue empty for the third receive.
+errors['delivery_loss']=0x15650
+for name,stop in list(errors.items()):
+    if name.startswith('delivery_') and name not in DELIVERY_ERRORS and name!='delivery_duplicate':
+        errors['second_'+name[9:]]=stop
+        errors['third_'+name[9:]]=stop
+errors.update(second_loss=0x15650,third_loss=0x1579c,delivery_duplicate=0x15650,pair_reverse=0x15650,pair_first_twice=0x15650,
+              pair_second_twice=0x15650,pair_none=0x1579c,pair_old_tail=0x15650,pair_third=0x15650)
+errors.update(refill_overtake=0x15650,refill_replace=0x15650,refill_replay=0x15650,
+              refill_old=0x15650,refill_extra=0x15654,refill_clear=0x1579c,refill_drop_waiting=0x15650)
+# The new measurement catches missing or excess messages before B.
+for name in ('second_loss','third_loss','delivery_duplicate','pair_third',
+             'refill_extra','refill_clear','refill_drop_waiting'):
+    errors[name]=0x156fc
+DEPTH_RETURNS={'depth_error':17,'depth_high':0x80000000,'depth_all':U(-1)}
+DEPTH_WIDTHS={'depth_zero_width':0,'depth_short':9,'depth_long':11,'depth_bad_width':U(-1)}
+DEPTH_VALUES={'depth_zero':0,'depth_one':1,'depth_three':3,'depth_max':U(-1)}
+DEPTH_VALUES.update({'depth_bit_%d'%i:2^(1<<i) for i in range(32)})
+for key,want in [('one_',1),('zero_',0)]:
+    for data in (DEPTH_RETURNS,DEPTH_WIDTHS):
+        data.update({key+k[6:]:v for k,v in data.items() if k.startswith('depth_')})
+    DEPTH_VALUES.update({key+'bit_%d'%i:want^(1<<i) for i in range(32)})
+    DEPTH_VALUES[key+'stale']=want+1
+    DEPTH_VALUES[key+'max']=U(-1)
+    errors[key+'unwritten']=0x156fc
+errors.update(one_lost=0x1579c,one_late=0x156fc,zero_late=0x15654)
+errors.update(dict.fromkeys(DEPTH_RETURNS,0x156f4))
+errors.update(dict.fromkeys(DEPTH_WIDTHS,0x156f8))
+errors.update(dict.fromkeys(DEPTH_VALUES,0x156fc))
+errors.update(depth_unwritten=0x156fc,depth_late=0x156fc,depth_swap=0x15650,depth_lost=0x1579c)
+FINAL_COUNTS={'final_count_%d'%i:1^(1<<i) for i in range(32)}
+FINAL_NAMES={'final_name_%d'%i:member for i,member in enumerate([0,U(-1),37,0x347])}
+errors.update(dict.fromkeys(FINAL_COUNTS,0x156e4))
+errors.update(dict.fromkeys(FINAL_NAMES,0x156ec))
+for stop,problems in [
+        (0x156e0,'final_error final_high final_max'),
+        (0x156e4,'final_no_count final_detached final_extra'),
+        (0x156e8,'final_no_ptr final_low final_null final_odd final_unaligned final_bad'),
+        (0x156ec,'final_other'),
+        (0x156f0,'final_release final_release_high')]:
+    errors.update(dict.fromkeys(problems.split(),stop))
+REPEAT_DRAIN={'repeat_drain_bit_%d'%i:TIMEOUT^(1<<i) for i in range(32)}
+REPEAT_DRAIN.update({'repeat_short':0x4003,'repeat_drain_error':0x10004002})
+errors.update(dict.fromkeys(REPEAT_DRAIN,0x15654))
+for stop,problems in [
+        (0x15798,'repeat_send repeat_send_timeout'),
+        (0x1579c,'repeat_loss repeat_timeout repeat_error repeat_detached'),
+        (0x150b4,'repeat_unwritten'),(0x15214,'repeat_set_name'),
+        (0x15650,'repeat_old_direct repeat_old_set'),(0x15654,'repeat_duplicate repeat_late')]:
+    errors.update(dict.fromkeys(problems.split(),stop))
+for field,stop in [(0,0x150b4),(1,0x150b4),(2,0x15214),(3,0x15214),(5,0x15650)]:
+    errors['repeat_skip_%d'%field]=stop
+    for bit in range(32):errors['repeat_flip_%d_%d'%(field,bit)]=stop
+AGAIN_COUNTS={'again_count_%d'%i:1^(1<<i) for i in range(32)}
+AGAIN_NAMES={'again_name_%d'%i:member for i,member in enumerate([0,U(-1),37,0x347])}
+errors.update(dict.fromkeys(AGAIN_COUNTS,0x156e4))
+errors.update(dict.fromkeys(AGAIN_NAMES,0x156ec))
+for stop,problems in [
+        (0x156dc,'again_move again_after again_high'),
+        (0x156e0,'again_query again_qhigh again_qmax'),
+        (0x156e4,'again_extra again_noop again_unwritten'),
+        (0x156e8,'again_low again_null again_odd again_half again_bad again_no_ptr'),
+        (0x156ec,'again_other'),
+        (0x156f0,'again_release again_rhigh')]:
+    errors.update(dict.fromkeys(problems.split(),stop))
+DC_COUNTS={'dc_count_%d'%i:1<<i for i in range(32)}
+DC_COUNTS['dc_max']=U(-1)
+DC_ERRORS={'dc_error':15,'dc_high':0x80000000,'dc_bad':U(-1)}
+errors.update(dict.fromkeys(DC_COUNTS,0x7a80))
+errors.update(dict.fromkeys(DC_ERRORS,0x7a7c))
+errors.update(dict.fromkeys(('dc_unwritten','dc_rejoin','dc_other','dc_both'),0x7a80))
+QD_COUNTS={'qd_count_%d'%i:1<<i for i in range(32)}
+QD_ISO={'qd_leak':0,'qd_other_error':0x10004002,'qd_low':0x4003}
+QD_DRAIN={'qd_late':0,'qd_error':0x10004002,'qd_short':0x4003}
+for i in range(32):
+    QD_ISO['qd_iso_bit_%d'%i]=TIMEOUT^(1<<i)
+    QD_DRAIN['qd_drain_bit_%d'%i]=TIMEOUT^(1<<i)
+errors.update(dict.fromkeys(QD_COUNTS,0x7a80))
+errors.update({name:0x7508 if rc==0 else 0x750c for name,rc in QD_ISO.items()})
+errors.update(dict.fromkeys(QD_DRAIN,0x7500))
+for stop,problems in [
+        (0x76e0,'qd_send qd_send_timeout'),
+        (0x7a78,'qd_move qd_move_after qd_move_high'),
+        (0x7a7c,'qd_query qd_query_high'),
+        (0x7a80,'qd_unwritten qd_stale qd_other'),
+        (0x7508,'qd_reattach'),
+        (0x76e4,'post_loss qd_receive qd_in_set qd_timeout'),
+        (0x7694,'qd_wrong_port qd_no_header'),
+        (0x7698,'qd_old qd_replay'),
+        (0x156fc,'post_double'),(0x7500,'between_arrival'),(0x7698,'post_swap'),
+        (0x156fc,'dd_race_loss dd_race_double qd_steal probe_double'),
+        (0x156fc,'qd_loss qd_double dd_no_send dd_extra_send dd_arrival')]:
+    errors.update(dict.fromkeys(problems.split(),stop))
+for field in (0,1,2,3,5):
+    for prefix in ('qd_skip_','qd_bad_'):
+        errors[prefix+str(field)]=0x7698 if field==5 else 0x7694
+DD_VALUES={}
+DD_WIDTHS={}
+DD_RETURNS={}
+for prefix,want in [('before_',1),('after_',1),('isolated_',1),('received_',0),('empty_',0)]:
+    DD_VALUES.update({prefix+'bit_%d'%i:want^(1<<i) for i in range(32)})
+    DD_VALUES[prefix+'max']=U(-1)
+    DD_VALUES[prefix+'two']=2
+    DD_WIDTHS.update({prefix+k:v for k,v in [('short',9),('long',11),('zero',0),('wide',U(-1))]})
+    DD_RETURNS.update({prefix+k:v for k,v in [('error',17),('high',0x80000000),('bad',U(-1))]})
+    errors[prefix+'unwritten']=0x156fc
+errors.update(dict.fromkeys(DD_VALUES,0x156fc))
+errors.update(dict.fromkeys(DD_WIDTHS,0x156f8))
+errors.update(dict.fromkeys(DD_RETURNS,0x156f4))
+class TestSecondDelivery57(unittest.TestCase):
+    def test_image(self):
+        self.assertEqual(len(CODE),914)
+        self.assertEqual(prep.digest(CODE.__getitem__,CODE),prep.AFTER)
+        self.assertEqual(CODE[0x7ab8],0x41823bf8)
+        self.assertEqual(CODE[p.SUCCESS],0)
+        self.assertEqual(set(SITES),{a for a,x in CODE.items() if x==0x44000002})
+        self.assertFalse(set(CODE).intersection(prep.prev.TRAPS))
+    def test_route(self):
+        self.assertEqual(p.REQUEST,137001)
+        self.assertEqual(CODE[0x208c],0x4c9e0020)
+        self.assertEqual(CODE[0x2010],0x409e0020)
+        self.assertEqual(CODE[0x2058],0x2c021f44)
+        self.assertEqual(CODE[0x2060],0x4bfffee5)
+        self.assertEqual(CODE[0x7ae4],0)
+        self.assertEqual(CODE[0xa438],0)
+        self.assertFalse(set(CODE).intersection((0x665c,0x6f10,0x93f0)))
+        for pc in (0x1e94,0xb6e0,0xb7d4,0xb8d8,0xa420,0xa424,0xa428,0xa42c,0xa430,0xa434):
+            self.assertEqual(CODE[pc],0)
+        for pc,stub in ((0xb724,0x1b3b4),(0xb774,0x1b414),(0xb908,0x1b3d4),(0xb948,0x1b9b4)):
+            self.assertEqual(CODE[pc],0x48000001|(stub-pc))
+        self.assertEqual(CODE[0xb818],0x38900000)
+        self.assertEqual(CODE[0xb82c],0x3800ffff)
+        self.assertEqual(CODE[0xb830],0x9001003c)
+        self.assertEqual(CODE[0xb834],0x93e10038)
+        self.assertEqual([L[k] for _,k in p.FAILURES],list(range(0xb79c,0xb7cc,4)))
+        self.assertEqual(CODE[0xb828],0x9421fee0)
+        self.assertEqual(CODE[0xb978],0x38210120)
+        self.assertEqual(CODE[0x1e94],0)
+        self.assertEqual(CODE[0xb904],0x38910000)
+        self.assertEqual(p.SUCCESS,0x157fc)
+        self.assertEqual(CODE[0xb970],0x214a0002)
+        self.assertEqual(CODE[0xb7cc],0x73aa0001)
+        self.assertEqual(CODE[0x1e98],0x395d5339)
+        self.assertEqual(CODE[0x93f4],0x3940533b)
+        self.assertEqual(CODE[0x1efc],0x395d5337)
+        self.assertEqual(CODE[0x93fc],0x2c1d0003)
+        self.assertEqual(CODE[0xa418],0x2c1d0006)
+        self.assertEqual(CODE[L['advance']],0x3bbd0001)
+    def test_probe(self):
+        self.assertEqual(L['probe_empty'],0x7a40)
+        self.assertEqual(L['unexpected_message'],0x7a38)
+        self.assertEqual(L['probe_error'],0x7a6c)
+        self.assertEqual(CODE[0x7a40],0x38f00000)
+        self.assertEqual(CODE[0x7a44],0x39000019)
+        self.assertEqual(CODE[0x7a48],0x480000bd)
+        self.assertEqual(CODE[0x7a58],0x7c03b000)
+        self.assertEqual(CODE[0xa424],0)
+        for fault in ('','probe_scratch','late_token','late_unknown','late_no_write',
+                      'other_error','send_timeout','low_bits','all_ones','no_enqueue3','remains'):
+            with self.subTest(fault=fault):
+                log={}
+                got,_=machine(fault,5,trace=log)
+                self.assertEqual(got,errors.get(fault,0x157fc))
+                if fault in ('no_enqueue3','remains'):
+                    self.assertIsNone(log['probe'])
+                else:self.assertEqual(log['probe'],PROBE_CODES.get(fault,0x10004003))
+                self.assertEqual(log['replies'],int(got==0x157fc))
+                self.assertEqual(log['child'],0 if got==0x157fc else 4)
+    def test_detach(self):
+        self.assertEqual(CODE[0xa420],0)
+        self.assertEqual(CODE[0xb634],0x48000001|(p.MOVE-0xb634))
+        self.assertEqual(CODE[0xb694],0x48000001|(p.QUERY-0xb694))
+        self.assertEqual(CODE[0xb630],0x38a00000)
+        self.assertTrue(set(CODE).isdisjoint(range(0x7ba0,0x7bfc,4)))
+        if REAL:self.assertEqual(REAL.word(0x7a18),0x40be0188)
+        for fault,counts in [('',(2,3)),('zero_pointer_noise',(2,3)),
+                             ('detach_error',(1,0)),('recheck_error',(1,1)),
+                             ('detach_stale',(1,1)),('count_missing',(1,1)),
+                             ('extra_rep',(0,0)),('killed',(0,0)),
+                             ('late_token',(0,0)),('extra_req',(2,3))]:
+            with self.subTest(fault=fault):
+                log={}
+                got,_=machine(fault,5,trace=log)
+                self.assertEqual(got,errors.get(fault,0x157fc))
+                self.assertEqual((log['detaches'],log['rechecks']),counts)
+                if got==0x157fc:
+                    self.assertEqual(log['members'],[0x447] if log['restored'] else [])
+                    self.assertEqual(log['lr'],0xa40c)
+    def test_refill(self):
+        for fault,stop,depths,ids in [
+                ('',0x157fc,[0,1,2,1,2,1,0],[0x5339,0x533b,0x533c]),
+                ('overtake',0xb7c4,[0,1,2,1,2],[0x5339,0x533c]),
+                ('repeat_waiting',0xb7c4,[0,1,2,1,2,1],[0x5339,0x533b,0x533b]),
+                ('no_enqueue3',0xb7bc,[0,1,2,1,1],[0x5339]),
+                ('remains',0xb7c8,[0,1,2,1,2,1,1],[0x5339,0x533b,0x533c])]:
+            with self.subTest(fault=fault):
+                log={}
+                self.assertEqual(machine(fault,5,trace=log)[0],stop)
+                self.assertEqual(log['depths'],depths)
+                self.assertEqual(log['ids'],ids)
+                self.assertEqual(log['replies'],0 if fault else 1)
+                self.assertEqual(log['child'],4 if fault else 0)
+                if not fault:self.assertEqual(log['lr'],0xa40c)
+    def test_direct(self):
+        self.assertEqual(CODE[0x7a84],0)
+        self.assertEqual(CODE[0x157fc],0)
+        self.assertEqual(CODE[0x76cc],0x38f10000)
+        self.assertEqual(CODE[0x8b40],0x4800cc64)
+        for fault,path in [('',3),('detach_stale',0),('count_missing',0),
+                           ('wrongpid',0),('extra_rep',0),('direct_send_timeout',1),
+                           ('direct_loss',2),('direct_skip_5',2),('direct_wrong_port',2),
+                           ('direct_double',3),('direct_drain_short',3),('extra_req',3)]:
+            with self.subTest(fault=fault):
+                log={}
+                self.assertEqual(machine(fault,5,trace=log)[0],errors.get(fault,0x157fc))
+                self.assertEqual(len(log['direct']),path)
+                if path:
+                    self.assertEqual(log['child'],0)
+                    self.assertEqual(log['members'],[0x447] if log['restored'] else [])
+                if path==3:
+                    self.assertEqual(log['direct'][-1],'unexpected' if fault.startswith('direct_') else 'timeout')
+    def test_isolation(self):
+        self.assertEqual(CODE[0x7504],0)
+        self.assertEqual(CODE[0x76b0],0)
+        self.assertEqual(CODE[0x15ae0],0x38f00000)
+        self.assertEqual(CODE[0xb654],0x39000019)
+        self.assertEqual(CODE[0xb660],0x7c03b000)
+        self.assertEqual(L['direct_ready'],0x76b4)
+        if REAL:self.assertEqual(REAL.word(0xb648),0)
+        for fault,stop,rc,n in [
+                ('',0x157fc,TIMEOUT,3),('iso_scratch',0x157fc,TIMEOUT,3),
+                ('detach_stale',0x7a80,None,0),('direct_send_error',0x76e0,None,1),
+                ('iso_leak',0x7508,0,1),('iso_reattach',0x7508,0,1),
+                ('iso_no_write',0x7508,0,1),('iso_unknown',0x7508,0,1),
+                ('iso_send',0x750c,0x10000004,1),('iso_partial',0x750c,0x4003,1),
+                ('iso_steal',0x76e4,TIMEOUT,2),('iso_replace',0x7698,TIMEOUT,2),
+                ('direct_double',0x7500,TIMEOUT,3),('extra_req',0x7b8c,TIMEOUT,3)]:
+            with self.subTest(fault=fault):
+                log={}
+                self.assertEqual(machine(fault,5,trace=log)[0],stop)
+                self.assertEqual(log['isolation'],rc)
+                self.assertEqual(len(log['direct']),n)
+                self.assertEqual(log['child'],0)
+                self.assertEqual(log['probe'],TIMEOUT)
+                if stop==0x157fc:
+                    self.assertEqual(log['lr'],0xa40c)
+                    self.assertEqual(log['direct'],['send','receive','timeout'])
+    def test_rejoin(self):
+        self.assertEqual(CODE[0x7510],0)
+        for pc,stub in ((0x15560,p.MOVE),(0x15588,p.QUERY),(0x156cc,p.RELEASE)):
+            self.assertEqual(CODE[pc],0x48000001|(stub-pc))
+        if REAL:
+            for guard in (0x15550,0x156c0,0x7ac8,0x7ad0):
+                self.assertEqual(REAL.word(guard),0)
+        for fault,steps in [('',3),('join_reuse',3),('join_error',1),('join_noop',2),
+                            ('join_query_error',2),('join_wrong',2),('join_release',3),
+                            ('direct_loss',0),('iso_leak',0),('direct_double',0),('extra_req',3)]:
+            with self.subTest(fault=fault):
+                log={}
+                self.assertEqual(machine(fault,5,trace=log)[0],errors.get(fault,0x157fc))
+                self.assertEqual(log['rejoin'],['move','query','release'][:steps])
+                if steps:
+                    self.assertEqual(log['direct'],['send','receive','timeout'])
+                    self.assertEqual(log['child'],0)
+                if fault in ('','join_reuse'):
+                    self.assertEqual(log['members'],[0x447] if log['restored'] else [])
+                    self.assertEqual(log['lr'],0xa40c)
+    def test_delivery(self):
+        self.assertEqual(CODE[0x7acc],0)
+        self.assertEqual(CODE[0x15738],0x38f00000)
+        self.assertEqual(CODE[0x15970],0x38f00000)
+        if REAL:
+            for guard in (0x15760,0x1571c,0x15090,0x151f4,0x15520,0x15644):
+                self.assertEqual(REAL.word(guard),0)
+        for fault,stop,count in [
+                ('',0x157fc,7),('delivery_scratch',0x157fc,7),
+                ('join_noop',0x156e4,0),('join_release',0x156f0,0),
+                ('delivery_send_timeout',0x15798,1),('delivery_detached',0x1579c,3),
+                ('delivery_skip_1',0x150b4,3),('delivery_set_name',0x15214,3),
+                ('delivery_old_direct',0x15650,3),('delivery_duplicate',0x156fc,4),
+                ('delivery_wrong_timeout',0x15654,7),('extra_req',0x7b8c,7)]:
+            with self.subTest(fault=fault):
+                log={}
+                self.assertEqual(machine(fault,5,trace=log)[0],stop)
+                self.assertEqual(len(log['delivery']),count)
+                if count:
+                    self.assertEqual(log['rejoin'],['move','query','release'])
+                if count==7:
+                    self.assertEqual(log['delivery'][-1],'unexpected' if stop==0x15654 else 'timeout')
+                if stop==0x157fc:self.assertEqual(log['lr'],0xa40c)
+    def test_order(self):
+        self.assertEqual(CODE[0x7ad0],0)
+        if REAL:
+            for guard in (0x7cc0,0x158e0,0x1595c):
+                self.assertEqual(REAL.word(guard),0)
+        a,b,c=0x5345,0x5346,0x5347
+        for fault,stop,ids,steps in [
+                ('',0x157fc,[a,b,c],7),('pair_scratch',0x157fc,[a,b,c],7),
+                ('join_wrong',0x156ec,[],0),('second_send_error',0x15798,[],2),
+                ('delivery_loss',0x15650,[b],3),('second_loss',0x156fc,[a],4),
+                ('pair_reverse',0x15650,[b],3),('pair_first_twice',0x15650,[a,a],5),
+                ('pair_second_twice',0x15650,[b],3),('pair_old_tail',0x15650,[a,0x5342],5),
+                ('second_skip_5',0x15650,[a,0],5),('second_skip_1',0x150b4,[a,b],5),
+                ('second_detached',0x1579c,[a],5),('second_set_name',0x15214,[a,b],5),
+                ('pair_none',0x1579c,[],3),('pair_third',0x156fc,[a],4)]:
+            with self.subTest(fault=fault):
+                log={}
+                self.assertEqual(machine(fault,5,trace=log)[0],stop)
+                self.assertEqual(log['pair_ids'],ids)
+                self.assertEqual(len(log['delivery']),steps)
+                if stop==0x157fc:
+                    self.assertEqual(log['delivery'],['send','send','receive','send','receive','receive','timeout'])
+                    self.assertEqual(log['lr'],0xa40c)
+    def test_refill_after_rejoin(self):
+        self.assertEqual(CODE[0x7cc4],0)
+        if REAL:self.assertEqual(REAL.word(0x159a4),0)
+        a,b,c=0x5345,0x5346,0x5347
+        for fault,stop,ids,steps in [
+                ('',0x157fc,[a,b,c],7),('refill_scratch',0x157fc,[a,b,c],7),
+                ('third_send_error',0x15798,[a],4),('third_send_timeout',0x15798,[a],4),
+                ('refill_overtake',0x15650,[a,c],5),('refill_replace',0x15650,[a,c],5),
+                ('refill_replay',0x15650,[a,b,b],6),('refill_old',0x15650,[a,b,a],6),
+                ('third_loss',0x156fc,[a],4),('refill_extra',0x156fc,[a],4),
+                ('third_skip_5',0x15650,[a,b,0],6),('third_set_name',0x15214,[a,b,c],6),
+                ('refill_clear',0x156fc,[a],4),('refill_drop_waiting',0x156fc,[a],4)]:
+            with self.subTest(fault=fault):
+                log={}
+                self.assertEqual(machine(fault,5,trace=log)[0],stop)
+                self.assertEqual(log['pair_ids'],ids)
+                self.assertEqual(len(log['delivery']),steps)
+                self.assertEqual(log['queue_trace'][:3],[(a,),(a,b),(b,)])
+                if stop==0x157fc:
+                    self.assertEqual(log['queue_trace'],[(a,),(a,b),(b,),(b,c),(c,),(),()])
+                    self.assertEqual(log['lr'],0xa40c)
+    def test_rejoin_depth(self):
+        self.assertEqual(CODE[0x7cc8],0)
+        self.assertEqual(CODE[0x15a78],0x48000001|(p.ATTR-0x15a78))
+        if REAL:
+            for guard in (0x7cc4,0x159ec,0x15a64,0x15bac,0x156f0):
+                self.assertEqual(REAL.word(guard),0)
+        for fault,stop,depths,steps in [
+                ('',0x157fc,[2,1,0],7),('depth_noise',0x157fc,[2,1,0],7),
+                ('third_send_error',0x15798,[],4),('pair_reverse',0x15650,[],3),
+                ('second_loss',0x156fc,[1],4),('refill_clear',0x156fc,[0],4),
+                ('refill_extra',0x156fc,[3],4),('depth_error',0x156f4,[2],4),
+                ('depth_long',0x156f8,[2],4),('depth_unwritten',0x156fc,[2],4),
+                ('depth_three',0x156fc,[2],4),('depth_swap',0x15650,[2],5),
+                ('depth_lost',0x1579c,[2],5),('depth_late',0x156fc,[2,2],5)]:
+            with self.subTest(fault=fault):
+                log={}
+                self.assertEqual(machine(fault,5,trace=log)[0],stop)
+                self.assertEqual(log['measured'],depths)
+                self.assertEqual(len(log['delivery']),steps)
+                if stop in (0x156f4,0x156f8,0x156fc):
+                    self.assertEqual(log['pair_ids'],[0x5345,0x5346,0x5347][:len(depths)])
+                    self.assertEqual(log['lr'],0x15a7c)
+                if stop==0x157fc:self.assertEqual(log['lr'],0xa40c)
+    def test_rejoin_drain(self):
+        self.assertEqual(CODE[0x7ccc],0)
+        self.assertEqual(CODE[0x159b8],0)
+        for fault,stop,depths,steps in [
+                ('one_noise',p.SUCCESS,[2,1,0],7),('zero_noise',p.SUCCESS,[2,1,0],7),
+                ('one_error',0x156f4,[2,1],5),('one_short',0x156f8,[2,1],5),
+                ('one_unwritten',0x156fc,[2,1],5),('one_stale',0x156fc,[2,1],5),
+                ('one_lost',0x1579c,[2,1],6),('one_late',0x156fc,[2,1,1],6),
+                ('zero_late',0x15654,[2,1,0],7),('zero_error',0x156f4,[2,1,0],6),
+                ('zero_long',0x156f8,[2,1,0],6),('zero_unwritten',0x156fc,[2,1,0],6),
+                ('zero_stale',0x156fc,[2,1,0],6)]:
+            with self.subTest(fault=fault):
+                log={}
+                self.assertEqual(machine(fault,5,trace=log)[0],stop)
+                self.assertEqual(log['measured'],depths)
+                self.assertEqual(len(log['delivery']),steps)
+                self.assertEqual(log['pair_ids'],[0x5345,0x5346,0x5347][:len(depths)])
+                if stop in (0x156f4,0x156f8,0x156fc):
+                    self.assertEqual(log['lr'],0x15a7c)
+                if stop==p.SUCCESS:self.assertEqual(log['lr'],0xa40c)
+    def test_confirmation(self):
+        self.assertEqual(CODE[0x7cd0],0)
+        self.assertEqual(L['rejoin_confirm'],0x1514c)
+        self.assertEqual(L['rejoin_phase'],0x15154)
+        if REAL:
+            self.assertEqual(REAL.word(0x669c),0x48000014)
+            self.assertEqual(REAL.word(0x15148),0)
+        for fault,steps in [('',2),('final_reuse',2),('final_error',1),('final_no_ptr',1),
+                ('final_no_count',1),('final_other',1),('final_release',2),('final_extra',1),
+                ('final_detached',1),('zero_late',0),('one_late',0),('extra_req',2),('worker',2)]:
+            with self.subTest(fault=fault):
+                log={}
+                got=machine(fault,5,trace=log)[0]
+                self.assertEqual(got,errors.get(fault,p.SUCCESS))
+                self.assertEqual(log['confirm'],['query','release'][:steps])
+                self.assertEqual(log['child'],0)
+                self.assertEqual(log['replies'],1)
+                if steps:
+                    self.assertEqual(log['delivery'][-1],'timeout')
+                    self.assertEqual(log['measured'],[2,1,0])
+                if got==p.SUCCESS:self.assertEqual(log['lr'],0xa40c)
+                if steps==1:self.assertEqual(log['lr'],0x1558c)
+                if fault=='final_release':self.assertEqual(log['lr'],0x156d0)
+    def test_queued_detach(self):
+        self.assertEqual(CODE[0x66a0],0)
+        self.assertEqual(L['queued_sent'],0x15ac8)
+        self.assertEqual(L['queued_removed'],0x15ad4)
+        self.assertEqual(L['queued_done'],0x15ae8)
+        if REAL:
+            self.assertEqual(REAL.word(0x15ac4),0x48000038)
+            self.assertEqual(REAL.word(0x669c),0x48000014)
+        path=['send','detach','query','isolate','receive','timeout']
+        for fault,n in [('',6),('qd_noise',6),('qd_scratch',6),('final_release',0),
+                        ('qd_send',1),('qd_move',2),('qd_stale',3),('qd_query',3),
+                        ('qd_unwritten',3),('qd_leak',4),('qd_low',4),('qd_old',5),
+                        ('qd_loss',3),('qd_steal',4),('qd_double',3),('qd_skip_5',5),
+                        ('qd_late',6),('extra_req',6),('worker',6)]:
+            with self.subTest(fault=fault):
+                log={}
+                got=machine(fault,5,trace=log)[0]
+                self.assertEqual(got,errors.get(fault,p.SUCCESS))
+                expected=path[:n]
+                if got==0x7500:expected[-1]='unexpected'
+                self.assertEqual(log['queued'],expected)
+                self.assertEqual(log['confirm'],['query','release'])
+                self.assertEqual(log['measured'],[2,1,0])
+                self.assertEqual(log['child'],0)
+                self.assertEqual(log['replies'],1)
+                if got==p.SUCCESS:
+                    self.assertEqual(log['members'],[0x447] if log['restored'] else [])
+                    self.assertEqual(log['lr'],0xa40c)
+    def test_detach_depth(self):
+        self.assertEqual(CODE[0x66a4],0)
+        self.assertEqual(L['depth_dispatch'],0x15160)
+        self.assertEqual(L['queued_before'],0x15978)
+        self.assertEqual(L['queued_after'],0x155c4)
+        self.assertEqual(L['queued_empty'],0x15658)
+        if REAL:
+            self.assertEqual(REAL.word(0x157fc),0)
+            self.assertEqual(REAL.word(0x669c),0x48000014)
+        for fault,depths,n in [
+                ('',[1,1,1,0,0],6),('qd_send',[],1),('qd_move',[1],2),('qd_query',[1],3),
+                ('dd_no_send',[0],1),('dd_extra_send',[2],1),('before_error',[1],1),
+                ('before_unwritten',[1],1),('before_noise',[1,1,1,0,0],6),('qd_loss',[1,0],3),
+                ('qd_double',[1,2],3),('after_short',[1,1],3),('after_unwritten',[1,1],3),
+                ('after_noise',[1,1,1,0,0],6),('qd_old',[1,1,1],5),('dd_race_loss',[1,1,0],4),
+                ('dd_race_double',[1,1,2],4),('dd_arrival',[1,1,1,0,1],6),('qd_late',[1,1,1,0],6),
+                ('empty_noise',[1,1,1,0,0],6),('empty_long',[1,1,1,0,0],6),('empty_unwritten',[1,1,1,0,0],6),
+                ('extra_req',[1,1,1,0,0],6),('worker',[1,1,1,0,0],6)]:
+            with self.subTest(fault=fault):
+                log={}
+                stop=machine(fault,5,trace=log)[0]
+                self.assertEqual(stop,errors.get(fault,p.SUCCESS))
+                self.assertEqual(log['samples'],depths)
+                self.assertEqual(len(log['queued']),n)
+                self.assertEqual(log['measured'],[2,1,0])
+                self.assertEqual(log['child'],0)
+                if stop in (0x156f4,0x156f8,0x156fc):self.assertEqual(log['lr'],0x15a7c)
+                if stop==p.SUCCESS:self.assertEqual(log['lr'],0xa40c)
+    def test_isolation_depth(self):
+        self.assertEqual(CODE[0x66a8],0)
+        self.assertEqual(L['queued_probe_checked'],0x15428)
+        self.assertEqual(L['queued_direct'],0x15438)
+        if REAL:self.assertEqual(REAL.word(0x15424),0x48000044)
+        for fault,stop,depths,n in [
+                ('',p.SUCCESS,[1,1,1,0,0],6),('isolated_noise',p.SUCCESS,[1,1,1,0,0],6),
+                ('qd_scratch',p.SUCCESS,[1,1,1,0,0],6),
+                ('qd_low',0x750c,[1,1],4),('qd_leak',0x7508,[1,1],4),
+                ('qd_steal',0x156fc,[1,1,0],4),('probe_double',0x156fc,[1,1,2],4),
+                ('isolated_error',0x156f4,[1,1,1],4),('isolated_short',0x156f8,[1,1,1],4),
+                ('isolated_unwritten',0x156fc,[1,1,1],4),('isolated_bit_0',0x156fc,[1,1,1],4),
+                ('post_loss',0x76e4,[1,1,1],5),('post_double',0x156fc,[1,1,1,1],5),
+                ('post_swap',0x7698,[1,1,1],5),('dd_arrival',0x156fc,[1,1,1,0,1],6)]:
+            with self.subTest(fault=fault):
+                log={}
+                self.assertEqual(machine(fault,5,trace=log)[0],stop)
+                self.assertEqual(log['samples'],depths)
+                self.assertEqual(len(log['queued']),n)
+                self.assertEqual(log['direct'],['send','receive','timeout'])
+                self.assertEqual(log['measured'],[2,1,0])
+                if stop in (0x156f4,0x156f8,0x156fc):self.assertEqual(log['lr'],0x15a7c)
+                if stop==p.SUCCESS:self.assertEqual(log['lr'],0xa40c)
+    def test_direct_depth(self):
+        self.assertEqual(CODE[0x66ac],0)
+        self.assertEqual(CODE[0x157a0],0)
+        self.assertEqual(L['queued_id_checked'],0x157a4)
+        self.assertEqual(L['queued_zero_checked'],0x157b4)
+        self.assertEqual(L['queued_probe_setup'],0x157bc)
+        self.assertEqual(L['direct_probe'],0x8b44)
+        self.assertEqual(CODE[0x157bc],0x38f10000)
+        if REAL:self.assertEqual(REAL.word(0x9404),0x4bff8acc)
+        for fault,stop,depths,tail in [
+                ('',p.SUCCESS,[1,1,1,0,0],['timeout']),
+                ('received_noise',p.SUCCESS,[1,1,1,0,0],['timeout']),
+                ('post_double',0x156fc,[1,1,1,1],[]),
+                ('between_arrival',0x7500,[1,1,1,0],['unexpected']),
+                ('dd_arrival',0x156fc,[1,1,1,0,1],['timeout']),
+                ('received_error',0x156f4,[1,1,1,0],[]),
+                ('received_short',0x156f8,[1,1,1,0],[]),
+                ('received_unwritten',0x156fc,[1,1,1,0],[]),
+                ('received_bit_31',0x156fc,[1,1,1,0],[]),
+                ('post_swap',0x7698,[1,1,1],[])]:
+            with self.subTest(fault=fault):
+                log={}
+                self.assertEqual(machine(fault,5,trace=log)[0],stop)
+                self.assertEqual(log['samples'],depths)
+                self.assertEqual(log['queued'],['send','detach','query','isolate','receive']+tail)
+                self.assertEqual(log['measured'],[2,1,0])
+                self.assertEqual(log['direct'],['send','receive','timeout'])
+                self.assertEqual(log['child'],0)
+                if stop==p.SUCCESS:self.assertEqual(log['lr'],0xa40c)
+    def test_detach_confirm(self):
+        self.assertEqual(CODE[0x9408],0)
+        self.assertEqual(CODE[0xb6ac],0x4800a460)
+        self.assertEqual(CODE[0x15658],0x4bff5fe8)
+        self.assertEqual(L['queued_rechecked'],0x15b0c)
+        self.assertEqual(L['queued_clear'],0xb640)
+        if REAL:self.assertEqual(REAL.word(0x15b08),0)
+        for fault,stop,nmembers in [
+                ('',p.SUCCESS,1),('dc_noise',p.SUCCESS,1),
+                ('dc_error',0x7a7c,0),('dc_high',0x7a7c,0),
+                ('dc_unwritten',0x7a80,0),('dc_count_31',0x7a80,0),
+                ('dc_rejoin',0x7a80,1),('dc_other',0x7a80,1),
+                ('dc_both',0x7a80,2),('extra_req',0x7b8c,1),('worker',0x7ac0,1)]:
+            with self.subTest(fault=fault):
+                log={}
+                self.assertEqual(machine(fault,5,trace=log)[0],stop)
+                self.assertEqual((log['detaches'],log['rechecks']),(2,3))
+                self.assertEqual(log['samples'],[1,1,1,0,0])
+                self.assertEqual(len(log['members']),nmembers)
+                self.assertEqual(log['measured'],[2,1,0])
+                self.assertEqual(log['child'],0)
+                self.assertEqual(log['replies'],1)
+                if stop in (0x7a7c,0x7a80):self.assertEqual(log['lr'],0xb698)
+                if stop==p.SUCCESS:self.assertEqual(log['lr'],0xa40c)
+        for fault in ('empty_error','empty_unwritten','dd_arrival','between_arrival'):
+            log={}
+            self.assertEqual(machine(fault,5,trace=log)[0],errors[fault])
+            self.assertEqual(log['rechecks'],2)
+    def test_second_rejoin(self):
+        self.assertEqual(CODE[0xb6b0],0x4800a14c)
+        self.assertEqual(CODE[0x15b14],0x4bfffa40)
+        self.assertEqual(CODE[0x1515c],0x48000668)
+        self.assertEqual(L['rejoin_select'],0x157c4)
+        self.assertEqual(L['rejoin_restored'],0x157d0)
+        self.assertEqual(CODE[0x157fc],0)
+        for fault,n in [('',3),('again_reuse',3),('again_first',3),
+                ('again_move',1),('again_after',1),('again_noop',2),('again_extra',2),
+                ('again_query',2),('again_no_ptr',2),('again_other',2),
+                ('again_unwritten',2),('again_release',3),('dc_rejoin',0),
+                ('dc_error',0),('extra_req',3),('worker',3)]:
+            with self.subTest(fault=fault):
+                log={}
+                got=machine(fault,5,trace=log)[0]
+                self.assertEqual(got,errors.get(fault,p.SUCCESS))
+                self.assertEqual(log['restored'],['move','query','release'][:n])
+                self.assertEqual(log['rejoin'],['move','query','release'])
+                self.assertEqual(log['samples'],[1,1,1,0,0])
+                self.assertEqual(log['measured'],[2,1,0])
+                self.assertEqual(log['rechecks'],3)
+                self.assertEqual(log['child'],0)
+                if n==1:self.assertEqual(log['lr'],0x15564)
+                if n==2:self.assertEqual(log['lr'],0x1558c)
+                if fault=='again_release':self.assertEqual(log['lr'],0x156d0)
+                if got==p.SUCCESS:
+                    self.assertEqual(log['members'],[0x447])
+                    self.assertEqual(log['lr'],0xa40c)
+    def test_second_delivery(self):
+        self.assertEqual(CODE[0x157d4],0)
+        self.assertEqual(CODE[0x157d0],0x48000008)
+        self.assertEqual(CODE[0x15530],0x480002b4)
+        self.assertEqual(CODE[0x1564c],0x480001a4)
+        self.assertEqual(L['delivery_again'],0x157d8)
+        self.assertEqual(L['delivery_checked'],0x157e4)
+        self.assertEqual(L['delivery_drained'],0x157f0)
+        for fault,n,ids in [
+                ('',3,[0x5348]),('repeat_scratch',3,[0x5348]),('repeat_unused',3,[0x5348]),
+                ('again_release',0,[]),('repeat_send',1,[]),('repeat_loss',2,[]),
+                ('repeat_detached',2,[]),('repeat_skip_5',2,[0]),('repeat_old_direct',2,[0x5343]),
+                ('repeat_old_set',2,[0x5347]),('repeat_set_name',2,[0x5348]),
+                ('repeat_duplicate',3,[0x5348]),('repeat_late',3,[0x5348]),
+                ('repeat_short',3,[0x5348]),('extra_req',3,[0x5348]),('worker',3,[0x5348])]:
+            with self.subTest(fault=fault):
+                log={}
+                got=machine(fault,5,trace=log)[0]
+                self.assertEqual(got,errors.get(fault,p.SUCCESS))
+                end='unexpected' if got==0x15654 else 'timeout'
+                self.assertEqual(log['repeat'],['send','receive',end][:n])
+                self.assertEqual(log['repeat_ids'],ids)
+                self.assertEqual(log['restored'],['move','query','release'])
+                self.assertEqual(log['samples'],[1,1,1,0,0])
+                self.assertEqual(log['measured'],[2,1,0])
+                self.assertEqual(log['child'],0)
+                if n==1:self.assertEqual(log['lr'],0x15790)
+                if n==2:self.assertEqual(log['lr'],0x15744)
+                if got==0x15654:self.assertEqual(log['lr'],0x1553c)
+                if got==p.SUCCESS:self.assertEqual(log['lr'],0xa40c)
+    def test_good(self):
+        for pid in (3,5,54321):
+            for fault in ('','eintr','probe_scratch','zero_pointer_noise','iso_scratch','join_reuse','delivery_scratch','pair_scratch','refill_scratch','depth_noise','one_noise','zero_noise','final_reuse','qd_noise','qd_scratch','before_noise','after_noise','isolated_noise','received_noise','empty_noise','dc_noise','again_reuse','again_first','repeat_scratch','repeat_unused'):
+                for reverse in (True,False):
+                    for recycle in (True,False):
+                        with self.subTest(pid=pid,fault=fault,reverse=reverse,recycle=recycle):
+                            self.assertEqual(machine(fault,pid,reverse,recycle)[0],p.SUCCESS)
+    def test_faults(self):
+        for fault,want in errors.items():
+            for reverse in (False,True):
+                for recycle in (False,True):
+                    with self.subTest(fault=fault,reverse=reverse,recycle=recycle):
+                        got,polls=machine(fault,5,reverse,recycle)
+                        self.assertEqual(hex(got),hex(want))
+                        if fault=='stuck':self.assertEqual(polls,160)
+if __name__=='__main__':
+    if not __debug__:sys.exit("Run without optimization so all checks are active.")
+    if len(sys.argv)==3 and sys.argv[1] in ('--baseline','--capture'):
+        if sys.argv[1]=='--capture':
+            # Load only the known diagnostic in memory, never extract or execute the ZIP.
+            key='volume/s36/launchd-checkpoint'
+            with zipfile.ZipFile(sys.argv[2]) as archive:
+                if archive.namelist().count(key)!=1 or archive.getinfo(key).file_size!=304208:
+                    sys.exit('Expected one 0.36 checkpoint in the G4 capture')
+                data=archive.read(key)
+        else:
+            data=prep.mh.read_blob(sys.argv[2])
+        if hashlib.sha256(data).hexdigest()!=prep.FILES[0][1]:sys.exit('Need verified s36')
+        REAL=prep.mh.inspect(prep.build(data))[1]
+        if any(REAL.word(a)!=v for a,v in CODE.items()):sys.exit("Image differs from plan")
+        del sys.argv[1:]
+    print("300 positive and %d negative scenarios (%d fault combinations)"%(len(errors),4*len(errors)))
+    unittest.main()
