@@ -2,9 +2,9 @@
 
 ## Hardware checkpoints
 
-[0.50-RejoinConfirm](diagnostics/README.md#050-rejoinconfirm) passed on the 800 MHz iBook G3. The combined run verified port isolation, reattachment, ordered delivery and membership after the queue drained. Preserve the working 0.40 and 0.50 stages. The private 0.36 capture remains the reproducible input for the offline bench.
+[0.60-FinalDepth](diagnostics/README.md#060-finaldepth) passed on the 800 MHz iBook G3. Preserve the working 0.40, 0.50 and 0.60 stages. Continue to use the private 0.36 capture as the offline reference.
 
-Test each build offline. Plan the next routine iBook checkpoint around 0.60. Keep the root read-only and service callbacks disabled during private port experiments. Follow the [publication schedule](CONTRIBUTING.md) and record the exact build tested on hardware.
+Test each build offline and plan the next routine iBook checkpoint at 0.70. Keep the root read-only and service callbacks disabled during private port experiments. Follow the [publication schedule](CONTRIBUTING.md) and record the exact build tested on hardware.
 
 ## From the console to a desktop
 

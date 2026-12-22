@@ -6,11 +6,11 @@ The lab uses a G4 booted from its own disk to prepare copies on a separate FireW
 
 Use a lowercase `s` followed by the stage number for test folders from 0.29 onward. Starting with 0.30, name the G3 shell script `c.sh` in the package, installer, verification checks and test instructions.
 
-From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a verified 0.50 test volume, enter these commands separately. Wait for the ready prompt before the second command.
+From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a verified 0.60 test volume, enter these commands separately. Wait for the ready prompt before the second command.
 
 ```sh
-source /s50/c.sh
-s50 acc
+source /s60/c.sh
+s60 acc
 ```
 
 Leave existing installations unchanged. For 0.32 use `source /s32/c.sh` followed by `s32 acc`. For 0.31 use `source /s31/c.sh` followed by `s31 acc`. For 0.29 use `source /s29/checks.sh` followed by `s29 accepted`. For 0.28 use `source /Sahara28/checks.sh`.
@@ -326,6 +326,14 @@ Each builder below starts with the exact hardware-tested 0.36 image. For the lab
 | 0.51 QueuedDetach | G4 check and offline | `0x000066a4` | 180 | 3,080 | [Plan](plan_51.py) · [Builder](prepare_queued51.py) · [Tests](test_queued51.py) · [Shell](c_51.sh) |
 | 0.52 DetachDepth | G4 check and offline | `0x000066a8` | 216 | 3,604 | [Plan](plan_52.py) · [Builder](prepare_depth52.py) · [Tests](test_depth52.py) · [Shell](c_52.sh) |
 | 0.53 IsolationDepth | G4 check and offline | `0x000066ac` | 228 | 3,788 | [Plan](plan_53.py) · [Builder](prepare_isolation53.py) · [Tests](test_isolation53.py) · [Shell](c_53.sh) |
+| 0.54 DirectDepth | G4 check and offline | `0x00009408` | 240 | 3,960 | [Plan](plan_54.py) · [Builder](prepare_directdepth54.py) · [Tests](test_directdepth54.py) · [Shell](c_54.sh) |
+| 0.55 DetachConfirm | G4 check and offline | `0x0000b6b0` | 252 | 4,120 | [Plan](plan_55.py) · [Builder](prepare_detachconfirm55.py) · [Tests](test_detachconfirm55.py) · [Shell](c_55.sh) |
+| 0.56 SecondRejoin | G4 check and offline | `0x000157d4` | 276 | 4,336 | [Plan](plan_56.py) · [Builder](prepare_secondrejoin56.py) · [Tests](test_secondrejoin56.py) · [Shell](c_56.sh) |
+| 0.57 SecondDelivery | G4 check and offline | `0x000157fc` | 300 | 5,180 | [Plan](plan_57.py) · [Builder](prepare_seconddelivery57.py) · [Tests](test_seconddelivery57.py) · [Shell](c_57.sh) |
+| 0.58 SecondDepth | G4 check and offline | `0x00015844` | 336 | 5,704 | [Plan](plan_58.py) · [Builder](prepare_seconddepth58.py) · [Tests](test_seconddepth58.py) · [Shell](c_58.sh) |
+| 0.59 SecondConfirm | G4 check and offline | `0x00015854` | 360 | 5,908 | [Plan](plan_59.py) · [Builder](prepare_secondconfirm59.py) · [Tests](test_secondconfirm59.py) · [Shell](c_59.sh) |
+| 0.60 FinalDepth | iBook pass | `0x00015858` | 372 | 6,088 | [Plan](plan_60.py) · [Builder](prepare_finaldepth60.py) · [Tests](test_finaldepth60.py) · [Shell](c_60.sh) |
+| 0.61 PostRelease | Offline only | `0x00015900` | 372 | 6,088 | [Plan](plan_61.py) · [Builder](prepare_postrelease61.py) · [Tests](test_postrelease61.py) · [Shell](c_61.sh) |
 
 The negative runs cover 123 scenarios once for 0.37. Each later stage runs its fault scenarios under two scheduling orders and two port-name patterns. A passing negative run means the diagnostic stopped at the intended error address.
 
@@ -364,7 +372,7 @@ The 0.41 checkpoint SHA-256 is `785b2047b8d09b7099efb7db4455463ef6e9c2e16fc9a4bc
 - **0.46–0.47** checked delivery order and appended C while B waited behind the first receive.
 - **0.48–0.49** checked the message count after refill and then after each remaining delivery. The final receive had to time out.
 
-The earlier G4 installers requested modes `0645`, `0646` and `0647` for the 0.45, 0.46 and 0.47 launch scripts. The last two modes permit writes by other users. The G4 still reported those modes at 0.53, although all three contents matched their packages. Leave those older scripts unused. The 0.48 and later installers request `0644` for their own script. The 0.50 verifier checks all three installed modes.
+The earlier G4 installers requested modes `0645`, `0646` and `0647` for the 0.45, 0.46 and 0.47 launch scripts. The last two modes permit writes by other users. The G4 still reported those modes at 0.60, although all three contents matched their packages. Leave those older scripts unused. The 0.48 and later installers request `0644` for their own script. The 0.50 verifier checks all three installed modes.
 
 ### 0.50-RejoinConfirm
 
@@ -390,12 +398,38 @@ The G4 and offline checkpoint SHA-256 was `c5917a10f3afeea9a4f6504e140733fcee2ca
 - **0.52 DetachDepth** samples the queue before and after removal, then again after the direct receive and duplicate probe. The expected counts are **1 → 1 → 0**.
 - **0.53 IsolationDepth** adds a sample immediately after the former set times out and before the direct receive. The expected counts are **1 → 1 → 1 → 0**. Simulated loss or duplication during the set probe stopped at `0x000156fc`. Substituting the wrong message ID while keeping the count at one stopped at `0x00007698`. Several checks share the count failure address, so that stop alone cannot identify the sample.
 
-**G4 preparation.** Both verification passes for each build matched the offline checkpoint hash. Each installation added only its own stage folder. The G4 verified mode `0644` for the script and `0755` for the checkpoint and library in each new folder.
+- **0.54 DirectDepth** checks the depth immediately after direct receipt and again after the timeout. The complete removal sequence is 1 → 1 → 1 → 0 → 0.
+- **0.55 DetachConfirm** verifies that the set remains empty after the direct drain.
+- **0.56 SecondRejoin** returns the original port to its set, verifies it is the only member and releases the returned list.
+- **0.57 SecondDelivery** sends message `0x5348`, checks its identity on receipt through the set and probes for a duplicate.
+- **0.58 SecondDepth** requires depths 1 → 0 → 0 after the send, receive and timeout.
+- **0.59 SecondConfirm** checks the sole member again after the timeout and releases the new list.
+
+**G4 preparation.** Both checks for each stage matched its offline hash. Each installation added only its own stage folder. The G4 verified mode `0644` for each new script and `0755` for the checkpoint and library.
 
 | Build | Checkpoint SHA-256 |
 | --- | --- |
 | 0.51 | `36cea5cc42da8cc510ffbccf2ee82871349dfd6315e70d8ecca42bba0a2d2e9b` |
 | 0.52 | `5d544c80e9fb7892705fd7f3180180d36ceef4f1d6293fa938554c7da10769c1` |
 | 0.53 | `8926f3df8efb574b4b5770a800a1db8955b48415a61f0a95a705e290aa9d2808` |
+| 0.54 | `659d4bd07a967d0be57cd09c1e57366922e34d311b2bbc84ced1dd9b0dd6b79b` |
+| 0.55 | `000eb7fe09f5cbe310fff03b292c871dc68cbc1a54f17b0d07e8359bce43640d` |
+| 0.56 | `66d37548c6cca30b320b82f11ae907cb1857a55c7b43464df5ea8d25f3010e87` |
+| 0.57 | `26ce64b76edf3950689ab63e698e5d17e8032bbefce925403c4d416797ee0c55` |
+| 0.58 | `43d834182ea6a99a68475ffc31d3df91f3b14f5d4c35be0cfb3188593fc38bad` |
+| 0.59 | `e84429db69c80659bd09eb40f4e5a92f42c497e9f951f5ce1f752be25728367e` |
+| 0.60 | `b0f359aeb7e8a7ecbd8b97050a020ef020dd3c8708bcef56f44707d6c59923c2` |
 
-**iBook G3.** Execution of 0.51–0.53 remains pending. The PCs in the stage table for these builds are offline targets. [0.50](../CHANGELOG.md#050-rejoinconfirm--passed) remains the latest hardware pass.
+### 0.60-FinalDepth
+
+**[Passed on the iBook G3](../CHANGELOG.md#060-finaldepth--passed).** The 0.60 build runs the combined sequence above. The earlier 0.51–0.59 builds have G4 preparation and offline evidence only.
+
+The parent samples the queue once more after releasing the last membership list. This extends the second delivery sequence to 1 → 0 → 0 → 0. The final zero rules out a message still waiting at that instant. It cannot exclude later arrivals. The status call, width and count failure stops are `0x156f4`, `0x156f8` and `0x156fc`. The 0.60 count stop alone cannot identify which sample failed.
+
+The observed PC and exception subcode were `0x00015858`, with LR `0x0000a40c` and raw wait status `0x00000004`. The supervisor finished.
+
+### 0.61-PostRelease
+
+**Offline simulation only.** G4 preparation and G3 testing are pending. A count mismatch before the final membership check still stops at `0x000156fc`. A missing or nonzero count after release now stops at `0x00015824`. The new address identifies the sample. It cannot distinguish a late arrival from a missing count. Status errors and wrong widths keep their earlier stops.
+
+The offline success target is `0x00015900` with LR `0x0000a40c`. Both standalone and capture-backed suites passed 27 tests each. The offline checkpoint SHA-256 was `9fd5fe193da33668c3c0abe8e8ebc0dab275c698cba6b9998c7d759434c1f21d`.
