@@ -38,10 +38,10 @@ The 0.30 and 0.31 checks also inject a failed allocation, a stale final reply an
 
 The simulator starts at selected diagnostic routines with initialized state. Mach calls, scheduling, memory mappings and imported functions are modeled. It does not boot the kernel, run dyld or emulate a complete iBook. Use hardware to confirm new OS behavior and timing.
 
-## Replaying later builds through 0.61
+## Replaying later builds through 0.71
 
-Replay builds 0.37 through 0.61 in memory from the verified 0.36 checkpoint. The capture predates these images. Each builder checks its output hash. The replay checks modeled success and failure paths against the [stage table](../diagnostics/README.md#private-queue-checkpoints).
+Replay builds 0.37 through 0.71 in memory from the verified 0.36 checkpoint. The capture predates these images. Each builder checks its output hash. The replay checks modeled success and failure paths against the [stage table](../diagnostics/README.md#private-queue-checkpoints).
 
-The iBook ran 0.40, 0.50 and 0.60 in this group. Their recorded PCs were `0x0000a420`, `0x000066a0` and `0x00015858`, respectively. All three runs reported LR `0x0000a40c`. For 0.60 the replay also checks the removal sequence, second message ID, membership query and release, and final zero count.
+The iBook ran 0.40, 0.50, 0.60 and 0.70. Their recorded PCs were `0x0000a420`, `0x000066a0`, `0x00015858` and `0x000158cc`, respectively. Each reported LR `0x0000a40c`. For 0.70 the model also checks depth before and after removal, zero members after timeout, depth before direct receipt and the final empty queue. The intermediate builds have G4 preparation and offline results only.
 
-For 0.61 the replay distinguishes the earlier count failure at `0x156fc` from the post-release failure at `0x15824`. The success PC `0x15900` is a simulation target. Hardware results are pending.
+The 0.71 replay checks that the plan still matches 0.70. A temporary fixture exercises the new G4 reference check. The replay does not check a physical disk.

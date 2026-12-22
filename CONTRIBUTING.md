@@ -2,7 +2,7 @@
 
 ## Keeping hardware results and source in sync
 
-Test every version offline. Publish at each 0.10 milestone once the physical iBook G3 result has been reviewed. Build and check the next 0.01 experiment first, then publish immediately, before its hardware results arrive. For example, a 0.70 pass triggers the 0.71 build and the branch updates together. G4 preparation alone does not trigger publication.
+Test every version offline. Publish at each 0.10 milestone once the physical iBook G3 result has been reviewed. Build and test the next 0.01 experiment and deliver its ZIP privately to the hardware tester first. Then publish the reviewed milestone and experiment together without waiting for the next hardware report. Keep the ZIP off GitHub. G4 preparation alone does not trigger publication.
 
 Compare both branch tips with the last successful sync. Publish one update per affected branch and skip anything already present. If a sync is interrupted, resume only the missing steps.
 
