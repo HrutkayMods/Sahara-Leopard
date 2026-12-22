@@ -58,6 +58,7 @@ Keep an independent backup and use a spare test drive. The supervisor starts a p
 
 - [**Hrutkay Mods**](https://github.com/HrutkayMods) leads the project and tests each milestone on real PowerPC hardware.
 - **ChatGPT (OpenAI Codex)** assists with PowerPC instruction analysis, diagnostic code, automated tests and documentation.
+- [**z970**](Https://forums.macrumors.com/members/z970.1080964/) Created Sorbet Leopard, the foundation of this project
 
 ## Help with the project
 
