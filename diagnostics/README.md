@@ -6,11 +6,11 @@ The lab uses a G4 booted from its own disk to prepare copies on a separate FireW
 
 Use a lowercase `s` followed by the stage number for test folders from 0.29 onward. Starting with 0.30, name the G3 shell script `c.sh` in the package, installer, verification checks and test instructions.
 
-From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a verified 0.60 test volume, enter these commands separately. Wait for the ready prompt before the second command.
+From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a verified 0.70 test volume, enter these commands separately. Wait for the ready prompt before the second command.
 
 ```sh
-source /s60/c.sh
-s60 acc
+source /s70/c.sh
+s70 acc
 ```
 
 Leave existing installations unchanged. For 0.32 use `source /s32/c.sh` followed by `s32 acc`. For 0.31 use `source /s31/c.sh` followed by `s31 acc`. For 0.29 use `source /s29/checks.sh` followed by `s29 accepted`. For 0.28 use `source /Sahara28/checks.sh`.
@@ -333,6 +333,16 @@ Each builder below starts with the exact hardware-tested 0.36 image. For the lab
 | 0.58 SecondDepth | G4 check and offline | `0x00015844` | 336 | 5,704 | [Plan](plan_58.py) · [Builder](prepare_seconddepth58.py) · [Tests](test_seconddepth58.py) · [Shell](c_58.sh) |
 | 0.59 SecondConfirm | G4 check and offline | `0x00015854` | 360 | 5,908 | [Plan](plan_59.py) · [Builder](prepare_secondconfirm59.py) · [Tests](test_secondconfirm59.py) · [Shell](c_59.sh) |
 | 0.60 FinalDepth | iBook pass | `0x00015858` | 372 | 6,088 | [Plan](plan_60.py) · [Builder](prepare_finaldepth60.py) · [Tests](test_finaldepth60.py) · [Shell](c_60.sh) |
+| 0.61 PostRelease | G4 check and offline | `0x00015900` | 372 | 6,088 | [Plan](plan_61.py) · [Builder](prepare_postrelease61.py) · [Tests](test_postrelease61.py) · [Shell](c_61.sh) |
+| 0.62 CountSentinel | G4 check and offline | `0x00015710` | 372 | 6,216 | [Plan](plan_62.py) · [Builder](prepare_countsentinel62.py) · [Tests](test_countsentinel62.py) · [Shell](c_62.sh) |
+| 0.63 StatusWidth | G4 check and offline | `0x00015018` | 372 | 7,768 | [Plan](plan_63.py) · [Builder](prepare_statuswidth63.py) · [Tests](test_statuswidth63.py) · [Shell](c_63.sh) |
+| 0.64 QueuedMember | G4 check and offline | `0x00015874` | 396 | 7,980 | [Plan](plan_64.py) · [Builder](prepare_queuedmember64.py) · [Tests](test_queuedmember64.py) · [Shell](c_64.sh) |
+| 0.65 PreDetachDepth | G4 check and offline | `0x00015894` | 408 | 8,312 | [Plan](plan_65.py) · [Builder](prepare_predetachdepth65.py) · [Tests](test_predetachdepth65.py) · [Shell](c_65.sh) |
+| 0.66 PostDetachDepth | G4 check and offline | `0x000158a4` | 420 | 8,636 | [Plan](plan_66.py) · [Builder](prepare_postdetachdepth66.py) · [Tests](test_postdetachdepth66.py) · [Shell](c_66.sh) |
+| 0.67 IsolationMembership | G4 check and offline | `0x000158b4` | 444 | 8,812 | [Plan](plan_67.py) · [Builder](prepare_isolationmembership67.py) · [Tests](test_isolationmembership67.py) · [Shell](c_67.sh) |
+| 0.68 PreReceiveDepth | G4 check and offline | `0x000158c8` | 456 | 9,136 | [Plan](plan_68.py) · [Builder](prepare_prereceivedepth68.py) · [Tests](test_prereceivedepth68.py) · [Shell](c_68.sh) |
+| 0.69 StageReadback | G4 check and offline | `0x000158c8` | 456 | 9,136 | [Plan](plan_69.py) · [Builder](prepare_stagereadback69.py) · [Tests](test_stagereadback69.py) · [Shell](c_69.sh) · [Readback](verify69.py) |
+| 0.70 QueueIsolation | iBook pass | `0x000158cc` | 456 | 9,136 | [Plan](plan_70.py) · [Builder](prepare_queueisolation70.py) · [Tests](test_queueisolation70.py) · [Shell](c_70.sh) · [Readback](verify70.py) |
 
 The negative runs cover 123 scenarios once for 0.37. Each later stage runs its fault scenarios under two scheduling orders and two port-name patterns. A passing negative run means the diagnostic stopped at the intended error address.
 
@@ -426,3 +436,33 @@ The G4 and offline checkpoint SHA-256 was `c5917a10f3afeea9a4f6504e140733fcee2ca
 The parent samples the queue once more after releasing the last membership list. This extends the second delivery sequence to 1 → 0 → 0 → 0. The final zero rules out a message still waiting at that instant. It cannot exclude later arrivals. The status call, width and count failure stops are `0x156f4`, `0x156f8` and `0x156fc`. The 0.60 count stop alone cannot identify which sample failed.
 
 The observed PC and exception subcode were `0x00015858`, with LR `0x0000a40c` and raw wait status `0x00000004`. The supervisor finished.
+
+### Queue isolation and readback
+
+**G4 preparation.** Stages 0.61 through 0.70 matched the expected checkpoint hashes and all three installed modes. The earlier stages in this group were tested on the G4 and in simulation. Only 0.70 ran on the iBook.
+
+- 0.61 separated count failures after releasing the last member list. 0.62 distinguished the unchanged sentinel from other nonzero counts. 0.63 separated short and long status replies.
+- 0.64 checked the sole member while a message was waiting. 0.65 and 0.66 sampled queue depth immediately before and after removing the port.
+- 0.67 checked the old set for zero members after timeout. 0.68 sampled depth again just before direct receipt. A count of one still requires an ID check to detect a replacement message.
+- 0.69 retained the 0.68 image and added post-sync checks for file contents, modes, overlays and the supervisor. Public tests use a synthetic supervisor fixture. The real reference stays private.
+
+| Version | Checkpoint SHA-256 |
+| --- | --- |
+| 0.61 | `9fd5fe193da33668c3c0abe8e8ebc0dab275c698cba6b9998c7d759434c1f21d` |
+| 0.62 | `e496cd974c1be3ee0677fb1516863914bd78013810ac69e75165418c13ac0718` |
+| 0.63 | `46199dc65664421e945be42c6ea60b90a8ee73eccd3ab72a0576c8e08dea3c63` |
+| 0.64 | `d896df12b9cd181759a7aac72b64c715f1377e87c678b0032b6d8e7bbce722c0` |
+| 0.65 | `ffec0b9a1565db7505a38388e4d3908df053c7d6b49152c78b1641915cd4147e` |
+| 0.66 | `791f4db9626af357abf543fe31a3f016745d2e673f21c3f7c2baf0f1a5f5c76c` |
+| 0.67 | `7ab7a2d6489767b113f5a8168678e4a638edd13d0a0983bf1271bb5f1d0f8908` |
+| 0.68 | `1779aac76bee5eb58e3e6e0b76c9361586fdb0db0f0c4f6f5ac055d765b9fc6b` |
+| 0.69 | `1779aac76bee5eb58e3e6e0b76c9361586fdb0db0f0c4f6f5ac055d765b9fc6b` |
+| 0.70 | `d4681dcb266d959dc733c581f96e0e8b5aef485910972db91ea689a38d338081` |
+
+### 0.70-QueueIsolation
+
+**[Passed on the iBook G3](../CHANGELOG.md#070-queueisolation--passed).** The G3 loaded `/s70/launchd-checkpoint`. Its PC and exception subcode were `0x000158cc`, LR was `0x0000a40c` and raw wait status was `4`. The supervisor finished. Status 4 alone cannot identify the success stop.
+
+The parent checks that message `0x5343` remains queued as the port leaves its set. The former set must time out, the membership query must return zero and the port must deliver the expected message directly. The duplicate probe must time out. After the second rejoin the test checks delivery of `0x5348` and the final zero depth.
+
+**Offline simulation.** The 0.70 plan checks 979 PowerPC words against 0.36 and changes 503. The only two words differing from 0.69 select and mark the new success stop. The earlier stop at `0x158c8` is unreachable. Queue samples describe individual instants.

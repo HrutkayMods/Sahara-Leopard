@@ -45,6 +45,16 @@ import test_seconddelivery57
 import test_seconddepth58
 import test_secondconfirm59
 import test_finaldepth60
+import test_postrelease61
+import test_countsentinel62
+import test_statuswidth63
+import test_queuedmember64
+import test_predetachdepth65
+import test_postdetachdepth66
+import test_isolationmembership67
+import test_prereceivedepth68
+import test_stagereadback69
+import test_queueisolation70
 
 
 def exercise(module):
@@ -103,7 +113,7 @@ def replay(path):
             print("%s matched the recorded iBook stop at 0x%08x." % (stage,pc))
             previous = data
         # Each post-capture image builds directly from the verified s36.
-        # Only s40, s50 and s60 have separate hardware observations in this series.
+        # Only s40, s50, s60 and s70 have separate hardware observations in this series.
         later = [
             ("s37", test_queue, 0xa42c),
             ("s38", test_order, 0xa428),
@@ -129,6 +139,16 @@ def replay(path):
             ("s58", test_seconddepth58, 0x15844),
             ("s59", test_secondconfirm59, 0x15854),
             ("s60", test_finaldepth60, 0x15858),
+            ("s61", test_postrelease61, 0x15900),
+            ("s62", test_countsentinel62, 0x15710),
+            ("s63", test_statuswidth63, 0x15018),
+            ("s64", test_queuedmember64, 0x15874),
+            ("s65", test_predetachdepth65, 0x15894),
+            ("s66", test_postdetachdepth66, 0x158a4),
+            ("s67", test_isolationmembership67, 0x158b4),
+            ("s68", test_prereceivedepth68, 0x158c8),
+            ("s69", test_stagereadback69, 0x158c8),
+            ("s70", test_queueisolation70, 0x158cc),
         ]
         for stage, module, target in later:
             image = macho_headers.inspect(module.prep.build(previous))[1]
@@ -138,7 +158,21 @@ def replay(path):
             exercise(module)
             pc, _ = module.machine("", 5)
             require(pc == target, stage + " unexpected stop")
-            if stage == "s60":
+            if stage == "s70":
+                trace = {}
+                module.machine("", 5, trace=trace)
+                require(trace["pc"] == 0x158cc and trace["lr"] == 0xa40c and
+                        trace["samples"] == [1,1,1,0,0] and trace["isolation_members"] == [0] and
+                        trace["pre_detach"] == trace["post_detach"] == trace["pre_receive"] == [1] and
+                        trace["repeat_ids"] == [0x5348] and trace["post_depths"] == [0],
+                        "s70 queue isolation or final depth check incomplete")
+                print("s70 matched the iBook G3 stop at 0x000158cc and LR 0x0000a40c.")
+            elif stage == "s61":
+                require(module.machine("repeat_after_probe", 5)[0] == 0x156fc and
+                        module.machine("post_during_release", 5)[0] == 0x15824,
+                        "s61 count failures were not distinguished")
+                print("s61 matched its offline target. G4 preparation verified.")
+            elif stage == "s60":
                 trace = {}
                 module.machine("", 5, trace=trace)
                 require(trace["lr"] == 0xa40c and trace["samples"] == [1,1,1,0,0] and

@@ -2,9 +2,9 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-**Latest hardware result · [0.60-FinalDepth passed on an 800 MHz iBook G3](CHANGELOG.md#060-finaldepth--passed)**
+**Latest hardware result · [0.70-QueueIsolation passed on the 800 MHz iBook G3](CHANGELOG.md#070-queueisolation--passed)**
 
-A message stayed queued on a private port after the diagnostic removed the port from its set. The old set timed out and a direct receive retrieved the message. After the port rejoined the set, a new message arrived through the set. The port was still the only member and its queue was empty after the last membership check.
+A message stayed queued when the diagnostic removed a port from its set. The old set timed out and remained empty. The port delivered the message directly, then rejoined the set for another delivery. The diagnostic reached its planned stop at `0x000158cc`.
 
 The iBook can run an interactive Bash console. The supervisor remains at PID 1 and service callbacks stay disabled. Full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
 
@@ -19,10 +19,11 @@ The Sahara supervisor stays at PID 1. Each of these tests replaces the diagnosti
 - **[0.40-QueueDrain](diagnostics/README.md#040-queuedrain)** exercised the queue cycle, ordering, refill and final timeout together. Versions 0.37–0.39 were checked offline and installed on the G4.
 - **[0.50-RejoinConfirm](diagnostics/README.md#050-rejoinconfirm)** checked ordered delivery and membership after rejoining a set.
 - **[0.60-FinalDepth](diagnostics/README.md#060-finaldepth)** checked removal with a message waiting and a second delivery after rejoining.
+- **[0.70-QueueIsolation](diagnostics/README.md#070-queueisolation)** verified queue depth and membership around port removal and direct receipt.
 
 ## Explore the source
 
-The [0.41–0.60 test record](diagnostics/README.md#private-queue-checkpoints) distinguishes offline simulation and G4 preparation from the combined 0.50 and 0.60 runs on the iBook.
+The [0.41–0.70 test record](diagnostics/README.md#private-queue-checkpoints) distinguishes offline simulation and G4 preparation from the combined 0.50, 0.60 and 0.70 runs on the iBook.
 
 | Area | What you'll find |
 | --- | --- |
