@@ -56,6 +56,7 @@ import test_prereceivedepth68
 import test_stagereadback69
 import test_queueisolation70
 import test_milestoneguard71
+import test_childlifecycle79
 
 
 def exercise(module):
@@ -151,6 +152,7 @@ def replay(path):
             ("s69", test_stagereadback69, 0x158c8),
             ("s70", test_queueisolation70, 0x158cc),
             ("s71", test_milestoneguard71, 0x158cc),
+            ("s79", test_childlifecycle79, 0x158cc),
         ]
         for stage, module, target in later:
             image = macho_headers.inspect(module.prep.build(previous))[1]
@@ -169,9 +171,9 @@ def replay(path):
                         trace["repeat_ids"] == [0x5348] and trace["post_depths"] == [0],
                         "s70 queue isolation or final depth check incomplete")
                 print("s70 matched the iBook G3 stop at 0x000158cc and LR 0x0000a40c.")
-            elif stage == "s71":
-                require(module.CODE == test_queueisolation70.CODE, "s71 changed the s70 plan")
-                print("s71 retained the s70 diagnostic. Physical reference verification is separate.")
+            elif stage in ("s71", "s79"):
+                require(module.CODE == test_queueisolation70.CODE, stage + " changed the s70 plan")
+                print(stage + " retained the s70 diagnostic. Physical reference verification is separate.")
             elif stage == "s61":
                 require(module.machine("repeat_after_probe", 5)[0] == 0x156fc and
                         module.machine("post_during_release", 5)[0] == 0x15824,

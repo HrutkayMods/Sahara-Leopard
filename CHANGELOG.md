@@ -1,6 +1,16 @@
 # Hardware log
 
-These are milestones from an 800 MHz iBook G3 running the Sahara Leopard test volume. They describe the paths exercised on this machine. Other G3 models remain unverified.
+The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
+
+## 0.71–0.79 · G4 preparation verified
+
+**G4 preparation.** All nine stages passed. The G4 checked the 0.70 reference before and after each install. Each staged checkpoint matched 0.70 byte for byte. The installed scripts had mode `0644`, the checkpoint and library had mode `0755`, and the supervisor matched the 0.8 reference. See the [changes by stage](diagnostics/README.md#g4-preparation-through-079).
+
+**G4 process test.** In 0.79, two Python children each signaled readiness and waited for release. Their parent collected exit 0 and the intentional nonzero exit 7. This exercised the host’s process APIs.
+
+**Offline testing.** The standalone and capture-backed 0.79 suites each passed 46 tests. In a temporary volume simulation the installer preserved existing entries in all six late file and symbolic link collisions.
+
+**G3 status.** The last confirmed iBook run remains 0.70. No new G3 service startup, clone boot or PID 1 handoff has been confirmed.
 
 ## 0.70-QueueIsolation · Passed
 

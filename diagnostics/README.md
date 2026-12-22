@@ -343,7 +343,7 @@ Each builder below starts with the exact hardware-tested 0.36 image. For the lab
 | 0.68 PreReceiveDepth | G4 check and offline | `0x000158c8` | 456 | 9,136 | [Plan](plan_68.py) · [Builder](prepare_prereceivedepth68.py) · [Tests](test_prereceivedepth68.py) · [Shell](c_68.sh) |
 | 0.69 StageReadback | G4 check and offline | `0x000158c8` | 456 | 9,136 | [Plan](plan_69.py) · [Builder](prepare_stagereadback69.py) · [Tests](test_stagereadback69.py) · [Shell](c_69.sh) · [Readback](verify69.py) |
 | 0.70 QueueIsolation | iBook pass | `0x000158cc` | 456 | 9,136 | [Plan](plan_70.py) · [Builder](prepare_queueisolation70.py) · [Tests](test_queueisolation70.py) · [Shell](c_70.sh) · [Readback](verify70.py) |
-| 0.71 MilestoneGuard | Offline only | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_milestoneguard71.py) · [Tests](test_milestoneguard71.py) · [Shell](c_71.sh) · [Readback](verify71.py) · [Reference](milestone71.py) |
+| 0.71 MilestoneGuard | G4 install and offline | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_milestoneguard71.py) · [Tests](test_milestoneguard71.py) · [Shell](c_71.sh) · [Readback](verify71.py) · [Reference](milestone71.py) |
 
 The negative runs cover 123 scenarios once for 0.37. Each later stage runs its fault scenarios under two scheduling orders and two port-name patterns. A passing negative run means the diagnostic stopped at the intended error address.
 
@@ -471,4 +471,26 @@ The parent checks that message `0x5343` remains queued as the port leaves its se
 
 ### 0.71-MilestoneGuard
 
-**Offline only.** Both suites passed 38 test methods each. [The reference check](milestone71.py) verifies the three installed 0.70 files before preparation and after the new copy is synced. It stops on missing files, symbolic links, wrong modes or changed contents and never repairs the reference. The launcher targets `/s71` and the checkpoint bytes match 0.70. This build record covers offline testing only.
+**G4 preparation passed.** [The reference check](milestone71.py) verified all three 0.70 files before and after staging 0.71. The standalone and capture-backed suites passed 38 tests each.
+
+### G4 preparation through 0.79
+
+All nine G4 reports matched the expected hashes and file modes. The G4 read back each installed copy after sync. Every checkpoint retained the [0.70 diagnostic](#070-queueisolation) and its modeled stop at `0x000158cc`. Only 0.70 has a G3 result for this diagnostic.
+
+| Stage | What the G4 checked | Offline tests per suite |
+| --- | --- | ---: |
+| 0.71 MilestoneGuard | [0.70 reference hashes and modes](milestone71.py) before and after staging | 38 |
+| 0.72 MountReadback | [Mount helper and library](mountcheck72.py) hashes and helper execute permission | 39 |
+| 0.73 SourceReadback | [Both 0.36 inputs and both original system files](sourcecheck73.py) before and after sync | 40 |
+| 0.74 StageLayout | [Stage directory](verify79.py) empty before copying, then exactly three regular files with one link each | 41 |
+| 0.75 VolumeGuard | [Same local HFS device](volume75.py) at seven points in each fresh install | 42 |
+| 0.76 ReportGuard | [Expected results in order](report79.py) before the final success message | 43 |
+| 0.77 CopyGuard | [Source, destination and prior copies](verify79.py) before each write | 44 |
+| 0.78 ExclusiveCopy | [Exclusive creation](install_childlifecycle.sh) of all three files with a hash check before writing | 45 |
+| 0.79 ChildLifecycle | [Python child readiness, release and exit status](child79.py) on the G4 | 46 |
+
+The [0.79 builder](prepare_childlifecycle79.py) and [tests](test_childlifecycle79.py) reuse the [unchanged plan](plan_71.py). The source here shows the cumulative checks through 0.79. The [stage wrapper](stage79.sh) and [installer](install_childlifecycle.sh) depend on the private lab volume, generated supervisor reference and original inputs described above. The installer uses administrator privileges. The [launcher source](c_79.sh) corresponds to `/s79/c.sh` on the test disk.
+
+**Offline checks.** Each model run covered 456 positive cases and 2,284 fault scenarios under four combinations of scheduling and port names. To run the standalone suite from the repository root, use `python3 -B diagnostics/test_childlifecycle79.py`. The [bench](../bench/) describes capture replay. Neither run boots the iBook.
+
+**G4 process result.** Two Python children signaled readiness over pipes. The parent released each child, waited for it and collected the expected exit status, first 0 and then 7. The test registers no service jobs. The G3 boot configuration still uses the Sahara supervisor as PID 1.

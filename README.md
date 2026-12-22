@@ -2,13 +2,13 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-**Latest hardware result · [0.70-QueueIsolation passed on the 800 MHz iBook G3](CHANGELOG.md#070-queueisolation--passed)**
+**Latest iBook G3 result · [0.70-QueueIsolation passed on the 800 MHz iBook G3](CHANGELOG.md#070-queueisolation--passed)**
 
 A message stayed queued when the diagnostic removed a port from its set. The old set timed out and remained empty. The port delivered the message directly, then rejoined the set for another delivery. The diagnostic reached its planned stop at `0x000158cc`.
 
 The iBook can run an interactive Bash console. The supervisor remains at PID 1 and service callbacks stay disabled. Full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
 
-**[0.71-MilestoneGuard](diagnostics/README.md#071-milestoneguard) passed offline tests.** The new G4 check verifies the three 0.70 files before and after staging. This update covers the build and offline tests.
+**[G4 preparation passed through 0.79](diagnostics/README.md#g4-preparation-through-079).** The G4 verified every staged copy against the 0.70 checkpoint. In 0.79 a Python parent also started two local children and collected the expected exit codes of 0 and 7. Leopard’s `launchd` has yet to manage a service on the G3.
 
 ## What runs on the iBook?
 
@@ -25,7 +25,7 @@ The Sahara supervisor stays at PID 1. Each of these tests replaces the diagnosti
 
 ## Explore the source
 
-The [0.41–0.71 test record](diagnostics/README.md#private-queue-checkpoints) distinguishes offline simulation and G4 preparation from the combined 0.50, 0.60 and 0.70 runs on the iBook.
+The [0.41–0.79 test record](diagnostics/README.md#private-queue-checkpoints) distinguishes offline simulation and G4 preparation from the combined 0.50, 0.60 and 0.70 runs on the iBook.
 
 | Area | What you'll find |
 | --- | --- |
