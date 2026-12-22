@@ -2,9 +2,9 @@
 
 ## Hardware checkpoints
 
-[0.70-QueueIsolation](diagnostics/README.md#070-queueisolation) passed on the 800 MHz iBook G3. Preserve the working 0.40, 0.50, 0.60 and 0.70 stages. Continue to use the private 0.36 capture as the offline reference.
+[0.80 ChildStatus](diagnostics/README.md#080-childstatus) passed on the 800 MHz iBook G3. Keep the 0.40, 0.50, 0.60, 0.70 and 0.80 stages and the private 0.36 capture for regression checks. Keep the root read-only and service callbacks disabled in diagnostic runs.
 
-Test each build offline and plan the next routine iBook checkpoint at 0.80. Keep the root read-only and service callbacks disabled during private port experiments. Follow the [publication schedule](CONTRIBUTING.md) and record the exact build tested on hardware.
+The [spare clone trial](CHANGELOG.md#079ad--spare-clone-restored) established recovery to the console. Determine how far startup gets after BSD root selection before drawing conclusions about Apple’s `launchd` as PID 1. Keep the working drive separate from boot experiments.
 
 ## From the console to a desktop
 

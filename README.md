@@ -2,11 +2,11 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-**Latest hardware result · [0.70-QueueIsolation passed on the 800 MHz iBook G3](CHANGELOG.md#070-queueisolation--passed)**
+**[0.80 ChildStatus passed on the 800 MHz iBook G3](CHANGELOG.md#080-childstatus--passed)**
 
-A message stayed queued when the diagnostic removed a port from its set. The old set timed out and remained empty. The port delivered the message directly, then rejoined the set for another delivery. The diagnostic reached its planned stop at `0x000158cc`.
+Bash collected two distinct replies and the expected child exit codes, 0 and 7. The PID 2 diagnostic then repeated the 0.70 queue test and reached its planned stop at `0x000158cc`. The G4 had verified all three installed files on the test SSD.
 
-The iBook can run an interactive Bash console. The supervisor remains at PID 1 and service callbacks stay disabled. Full Leopard startup, system services and the graphical desktop are still ahead. There is no end-user installer yet.
+Sahara runs an interactive console with its own supervisor at PID 1. On a separate clone, an attempt to start Apple’s original `launchd` stopped producing visible output after root device selection. Its execution as PID 1 remains unconfirmed. Restoring the supervisor brought the console back. System services, login and the desktop are still ahead.
 
 ## What runs on the iBook?
 
@@ -20,10 +20,11 @@ The Sahara supervisor stays at PID 1. Each of these tests replaces the diagnosti
 - **[0.50-RejoinConfirm](diagnostics/README.md#050-rejoinconfirm)** checked ordered delivery and membership after rejoining a set.
 - **[0.60-FinalDepth](diagnostics/README.md#060-finaldepth)** checked removal with a message waiting and a second delivery after rejoining.
 - **[0.70-QueueIsolation](diagnostics/README.md#070-queueisolation)** verified queue depth and membership around port removal and direct receipt.
+- **[0.80-ChildStatus](diagnostics/README.md#080-childstatus)** checked both Bash child results before replacing the shell with the verified diagnostic.
 
 ## Explore the source
 
-The [0.41–0.70 test record](diagnostics/README.md#private-queue-checkpoints) distinguishes offline simulation and G4 preparation from the combined 0.50, 0.60 and 0.70 runs on the iBook.
+The [0.41–0.80 test record](diagnostics/README.md#private-queue-checkpoints) distinguishes offline simulation and G4 preparation from the combined 0.50, 0.60, 0.70 and 0.80 runs on the iBook.
 
 | Area | What you'll find |
 | --- | --- |

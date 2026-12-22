@@ -38,8 +38,13 @@ The 0.30 and 0.31 checks also inject a failed allocation, a stale final reply an
 
 The simulator starts at selected diagnostic routines with initialized state. Mach calls, scheduling, memory mappings and imported functions are modeled. It does not boot the kernel, run dyld or emulate a complete iBook. Use hardware to confirm new OS behavior and timing.
 
-## Replaying later builds through 0.70
+## Replaying the later checkpoints
 
-Replay builds 0.37 through 0.70 in memory from the verified 0.36 checkpoint. The capture predates these images. Each builder checks its output hash. The replay checks modeled success and failure paths against the [stage table](../diagnostics/README.md#private-queue-checkpoints).
+Replay builds 0.37 through 0.71 and the cumulative builds from 0.79 through 0.80 in memory from the verified 0.36 checkpoint. The capture predates these images. Each builder checks its output hash. The replay checks modeled success and failure paths against the [stage table](../diagnostics/README.md#private-queue-checkpoints).
 
 The iBook ran 0.40, 0.50, 0.60 and 0.70. Their recorded PCs were `0x0000a420`, `0x000066a0`, `0x00015858` and `0x000158cc`, respectively. Each reported LR `0x0000a40c`. For 0.70 the model also checks depth before and after removal, zero members after timeout, depth before direct receipt and the final empty queue. The intermediate builds have G4 preparation and offline results only.
+
+Replay compares the 0.71 plan and the cumulative plans through 0.80 with 0.70. The [0.79 suite](../diagnostics/test_childlifecycle79.py) checks the cumulative preparation changes from 0.72 onward using temporary files. Its child lifecycle test starts two short-lived Python processes on the host running the tests. The private capture supplies data only. It cannot confirm G3 service startup.
+
+
+The 0.80 iBook run also reached `0x000158cc`. The [0.80 suite](../diagnostics/test_childstatus80.py) tests Bash child outputs and statuses separately from the PowerPC model. The tester confirmed both parts on hardware.

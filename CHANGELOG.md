@@ -1,6 +1,30 @@
 # Hardware log
 
-These are milestones from an 800 MHz iBook G3 running the Sahara Leopard test volume. They describe the paths exercised on this machine. Other G3 models remain unverified.
+The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
+
+## 0.80-ChildStatus · Passed
+
+**iBook G3.** The tester confirmed the [Bash child check](diagnostics/c_80.sh) passed with distinct tokens and exit codes 0 and 7. The diagnostic then reached the intentional stop. The reported fault PC and exception subcode both matched `0x000158cc`. Raw wait status was `4` and the supervisor finished. Bash collected the child results before the PID 2 checkpoint ran. Sahara remained at PID 1.
+
+**G4 preparation.** All seven volume checks agreed. Readback verified the script, checkpoint and library on the test SSD. The checkpoint matched 0.70 byte for byte. The G4 Python child check passed separately.
+
+**Offline testing.** Both 0.80 suites passed 47 tests each. A simulated installation preserved earlier stages. The [stage notes](diagnostics/README.md#080-childstatus) describe the separate shell and checkpoint criteria.
+
+## 0.79A–D · Spare clone restored
+
+The clone booted to the console before the trial. The G4 verified the saved supervisor and original Apple executable. With the Apple copy active, the last visible G3 line identified the BSD root device. No fresh crash evidence was found in the files checked. The screen and timestamps do not establish whether Apple’s `launchd` ran.
+
+The first offline check looked one directory too high for the math library. The corrected G4 check verified `/usr/lib/system/libmathCommon.A.dylib` and its reference in `libSystem`. The G4 restored and verified the supervisor. The tester then confirmed shell PID 2 and parent PID 1 on the G3. This verifies console recovery only.
+
+## 0.71–0.79 · G4 preparation verified
+
+**G4 preparation.** All nine stages passed. The G4 checked the 0.70 reference before and after each install. Each staged checkpoint matched 0.70 byte for byte. The installed scripts had mode `0644`, the checkpoint and library had mode `0755`, and the supervisor matched the 0.8 reference. See the [changes by stage](diagnostics/README.md#g4-preparation-through-079).
+
+**G4 process test.** In 0.79, two Python children each signaled readiness and waited for release. Their parent collected exit 0 and the intentional nonzero exit 7. This exercised the host’s process APIs.
+
+**Offline testing.** The standalone and capture-backed 0.79 suites each passed 46 tests. In a temporary volume simulation the installer preserved existing entries in all six late file and symbolic link collisions.
+
+Stages 0.71 through 0.79 were preparation steps. The next iBook checkpoint was 0.80.
 
 ## 0.70-QueueIsolation · Passed
 
