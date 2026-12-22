@@ -1,6 +1,7 @@
 # Sahara Leopard
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
+This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work!
 
 **[0.80 ChildStatus passed on the 800 MHz iBook G3](CHANGELOG.md#080-childstatus--passed)**
 
