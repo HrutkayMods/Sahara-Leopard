@@ -2,6 +2,20 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 1.00-ChildPipeline · Passed
+
+**iBook G3.** The first console photo shows a read-only HFS root, the token checks, waits by PID in the order B=7, C=3, A=0 and two successful pipelines. Each consumer checked 32 records. X returned producer and consumer statuses 7 and 0. Y returned 0 and 7. Both 7s were intentional. The shell returned to the prompt.
+
+The second photo shows the diagnostic replacing the shell at PID 2 under PID 1. The fault PC and exception subcode matched `0x000158cc`. LR was `0x0000a40c`, SRR1 was `0x0008f030`, the exception code was 2 and raw wait status was 4. The supervisor finished. Sahara retained PID 1 throughout.
+
+**G4 preparation.** All 94 report lines matched. Bash verified both pipelines. The three files matched their expected hashes and modes after sync. The PowerPC checkpoint was identical to 0.90.
+
+**Offline testing.** The standalone and capture-backed suites each passed 99 tests. In the simulated shell, `s100 check` returned to the prompt and `s100 acc` reached the mock checkpoint. The [diagnostic notes](diagnostics/README.md#100-childpipeline) describe the checks.
+
+## 0.91–0.99 · G4 preparation
+
+All nine G4 reports passed. The [host tests](diagnostics/README.md#091-childstreams) covered separate streams, closing one direction of a pipe, simultaneous input and output, and replacing one child while the other stayed alive. These versions have no separate G3 results.
+
 ## 0.90-ChildWait · Passed
 
 **iBook G3.** The console showed the diagnostic shell at PID 2 under PID 1 handing off to the 0.90 checkpoint. The fault PC and exception subcode both matched `0x000158cc`. LR was `0x0000a40c`, the exception code was 2, raw wait status was 4 and the Sahara supervisor finished.

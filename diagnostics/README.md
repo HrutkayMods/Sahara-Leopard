@@ -6,12 +6,7 @@ The lab uses a G4 booted from its own disk to prepare copies on a separate FireW
 
 Use a lowercase `s` followed by the stage number for test folders from 0.29 onward. Starting with 0.30, name the G3 shell script `c.sh` in the package, installer, verification checks and test instructions.
 
-From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a verified 0.90 test volume, enter these commands separately. Wait for the ready prompt before the second command.
-
-```sh
-source /s90/c.sh
-s90 acc
-```
+From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a verified 1.00 test volume, enter `source /s100/c.sh` and wait for the ready message. Run `s100 check` and record the PASS line and the returning prompt. Only after both match the [expected result](#100-childpipeline), run `s100 acc`. It repeats the checks and replaces the shell for that boot. Stop on any mismatch.
 
 Leave existing installations unchanged. For 0.32 use `source /s32/c.sh` followed by `s32 acc`. For 0.31 use `source /s31/c.sh` followed by `s31 acc`. For 0.29 use `source /s29/checks.sh` followed by `s29 accepted`. For 0.28 use `source /Sahara28/checks.sh`.
 
@@ -348,6 +343,8 @@ Each builder below starts with the exact hardware-tested 0.36 image. For the lab
 | 0.80 ChildStatus | iBook pass | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childstatus80.py) · [Tests](test_childstatus80.py) · [Shell](c_80.sh) · [Readback](verify80.py) |
 | 0.81 ChildOrder | G4 verified | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childorder81.py) · [Tests](test_childorder81.py) · [Shell](c_81.sh) · [Readback](verify81.py) |
 | 0.90 ChildWait | iBook pass | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childwait90.py) · [Tests](test_childwait90.py) · [Shell](c_90.sh) · [Readback](verify90.py) |
+| 0.91 ChildStreams | G4 verified | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childstreams91.py) · [Tests](test_childstreams91.py) · [Shell](c_91.sh) · [Readback](verify91.py) |
+| 1.00 ChildPipeline | iBook pass | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childpipeline100.py) · [Tests](test_childpipeline100.py) · [Shell](c_100.sh) · [Readback](verify100.py) |
 
 The negative runs cover 123 scenarios once for 0.37. Each later stage runs its fault scenarios under two scheduling orders and two port-name patterns. A passing negative run means the diagnostic stopped at the intended error address.
 
@@ -530,3 +527,35 @@ The [G4 check](child90.py) verifies the hash of [c_90.sh](c_90.sh) before runnin
 On the iBook the PASS line scrolled away. The verified script checks the read-only root, tokens and waits before printing the handoff seen in the photo. This supports an inferred pass for the Bash check. The photographed PID 2 checkpoint reached the same deliberate stop as 0.80. See the [hardware log](../CHANGELOG.md#090-childwait--passed) for the observed values. Sahara retained PID 1.
 
 The [offline suite](test_childwait90.py) checks PID selection, incorrect statuses, unexpected output and the PowerPC model. The public sources use versioned script names. Keep the private supervisor reference and local inputs outside version control.
+
+### 0.91-ChildStreams
+
+The G4 verified all nine preparations. The [1.00 installer](install_childpipeline.sh) repeats the Python checks under the logged-in account. Each stage kept the PowerPC checkpoint unchanged.
+
+| G4 stage | Verified observation |
+| --- | --- |
+| [0.91](child91.py) | The parent read 128 KiB each from stdout and stderr in both write orders. |
+| [0.92](child92.py) | The parent acknowledged 32 pairs of records with either stream starting first. |
+| [0.93](child93.py) | A child replied on one stream after closing the other. |
+| [0.94](child94.py) | Closing input after 128 KiB triggered both replies. |
+| [0.95](child95.py) | Both reply streams started before input finished. |
+| [0.96](child96.py) | An early input close produced EPIPE, and both replies completed. |
+| [0.97](child97.py) | A answered while B’s output was still pending. |
+| [0.98](child98.py) | Two children sent 32 rounds across four pipes in both launch orders. |
+| [0.99](child99.py) | The parent replaced one child after 16 rounds. Both survivor choices completed the remaining 16 rounds. |
+
+### 1.00-ChildPipeline
+
+**G4 preparation.** The [host test](waitcheck100.py) checks the exact Bash script before exercising its child functions. The [stage wrapper](stage100.sh) verified all three installed files and the supervisor after sync.
+
+**iBook G3.** The [shell](c_100.sh) checked each label, sequence number and end of input. Bash saved both `PIPESTATUS` values immediately. The first photograph shows these results followed by the prompt.
+
+```text
+S100 PASS: tokens OK, waited B=7 C=3 A=0. Pipes X=32/7/0 Y=32/0/7.
+Check complete. Shell retained.
+SaharaG3#
+```
+
+X and Y each carried 32 records. The final two fields give producer and consumer exit codes. The second photograph shows the [planned stop](../CHANGELOG.md#100-childpipeline--passed) at PID 2. The supervisor stayed at PID 1. The test started no system services.
+
+**Offline testing.** The [suite](test_childpipeline100.py) checks both exit codes, rejects damaged streams and simulates the two shell commands with a mock checkpoint. The PowerPC model uses the existing plan. The public sources omit the private supervisor reference and generated files.
