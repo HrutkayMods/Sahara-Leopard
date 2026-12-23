@@ -640,3 +640,9 @@ The shared job ran only after both groups recovered. The second run reached the 
 The spare used a standalone console program in place of the usual supervisor. [Inspection and console source](startup130.py) covers the earlier cache checks and reconstructs the trial image in memory. It includes no disk switch or installer. The [inspection tests](test_startup130.py) use fixtures. The [console model](test_console130.py) checks PID, single-user arguments, console setup, the request and returned errors.
 
 The first marker confirms Sahara was PID 1. The second precedes the request for `/sbin/launchd.original`. The [hardware observation](../CHANGELOG.md#130-consolehandoff) ends with a CPU subtype error. The loader message names no image. The original executable is the leading explanation because [dyld-97.1 checks its header](https://github.com/apple-oss-distributions/dyld/blob/dyld-97.1/src/dyld.cpp#L1483-L1493) [before linking](https://github.com/apple-oss-distributions/dyld/blob/dyld-97.1/src/dyld.cpp#L2862-L2883). The onset of the older 0.79A silence remains unknown.
+
+### 1.40 ConsoleCompare
+
+The [cumulative reader](startup140.py) includes the checks developed in 1.31–1.39. The [wrapper](stage140.sh) saves a report on the G4. It requires the restored FireWire lab spare and reads its files without running them. The [tests](test_startup140.py) use synthetic inputs for the inventory and PowerPC path models.
+
+On the G3, the existing supervisor remained at PID 1. After checking the shell identity and read-only root, the tester ran a new Bash process with its built-in echo, then the external echo executable. The [results](../CHANGELOG.md#140-consolecompare) record each marker and shell status separately. This comparison involved no checkpoint replacement or boot-file switch.
