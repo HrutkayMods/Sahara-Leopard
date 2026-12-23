@@ -2,11 +2,11 @@
 
 ## Hardware checkpoints
 
-[1.10 ChildJobJoin](diagnostics/README.md#110-childjobjoin) passed on the 800 MHz iBook G3. Keep the 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00 and 1.10 stages and the private 0.36 capture for regression checks. Keep the root read-only and service callbacks disabled in diagnostic runs.
+[1.20 ChildDualRetry](diagnostics/README.md#120-childdualretry) passed on the 800 MHz iBook G3. Keep the 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00, 1.10 and 1.20 stages and the private 0.36 capture for regression checks. Keep the root read-only and service callbacks disabled in diagnostic runs.
 
 The [spare clone trial](CHANGELOG.md#079ad--spare-clone-restored) established recovery to the console. Determine how far startup gets after BSD root selection before drawing conclusions about Apple’s `launchd` as PID 1. Keep the working drive separate from boot experiments.
 
-Next, verify [1.11 ChildJobMatrix](diagnostics/README.md#111-childjobmatrix) on the G4. Look for one run and eight skips, then compare all three files after sync.
+Next, verify [1.21 ChildSharedStatus](diagnostics/README.md#121-childsharedstatus) on the G4. Both wait orders should report `0,7,3,3`. Check all three installed files after sync.
 
 ## From the console to a desktop
 
