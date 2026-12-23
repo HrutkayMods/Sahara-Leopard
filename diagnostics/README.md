@@ -6,11 +6,11 @@ The lab uses a G4 booted from its own disk to prepare copies on a separate FireW
 
 Use a lowercase `s` followed by the stage number for test folders from 0.29 onward. Starting with 0.30, name the G3 shell script `c.sh` in the package, installer, verification checks and test instructions.
 
-From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a verified 0.80 test volume, enter these commands separately. Wait for the ready prompt before the second command.
+From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a verified 0.90 test volume, enter these commands separately. Wait for the ready prompt before the second command.
 
 ```sh
-source /s80/c.sh
-s80 acc
+source /s90/c.sh
+s90 acc
 ```
 
 Leave existing installations unchanged. For 0.32 use `source /s32/c.sh` followed by `s32 acc`. For 0.31 use `source /s31/c.sh` followed by `s31 acc`. For 0.29 use `source /s29/checks.sh` followed by `s29 accepted`. For 0.28 use `source /Sahara28/checks.sh`.
@@ -346,6 +346,8 @@ Each builder below starts with the exact hardware-tested 0.36 image. For the lab
 | 0.71 MilestoneGuard | G4 install and offline | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_milestoneguard71.py) · [Tests](test_milestoneguard71.py) · [Shell](c_71.sh) · [Readback](verify71.py) · [Reference](milestone71.py) |
 | 0.79 ChildLifecycle | G4 install and offline | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childlifecycle79.py) · [Tests](test_childlifecycle79.py) · [Shell](c_79.sh) · [Readback](verify79.py) |
 | 0.80 ChildStatus | iBook pass | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childstatus80.py) · [Tests](test_childstatus80.py) · [Shell](c_80.sh) · [Readback](verify80.py) |
+| 0.81 ChildOrder | G4 verified | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childorder81.py) · [Tests](test_childorder81.py) · [Shell](c_81.sh) · [Readback](verify81.py) |
+| 0.90 ChildWait | iBook pass | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childwait90.py) · [Tests](test_childwait90.py) · [Shell](c_90.sh) · [Readback](verify90.py) |
 
 The negative runs cover 123 scenarios once for 0.37. Each later stage runs its fault scenarios under two scheduling orders and two port-name patterns. A passing negative run means the diagnostic stopped at the intended error address.
 
@@ -504,3 +506,27 @@ The [0.79 builder](prepare_childlifecycle79.py) and [tests](test_childlifecycle7
 The [G4 wrapper](stage80.sh) and [installer](install_childstatus.sh) verified the existing supervisor and installed only the three stage files. The [report checker](report80.py) requires the expected results in order. The 0.80 checkpoint and library retain the 0.70 hashes. The new script has SHA-256 `9c67b02e7377832221eb52195c5efcfe2a4873d76e48d12f81aaadf4344d9dd1`.
 
 The G4 Python test and G3 Bash test use different parents and different child protocols. Neither registers a service. The offline suites simulate Mach and library behavior.
+
+### 0.81-ChildOrder
+
+The [0.81 stage](stage81.sh) and the eight subsequent G4 preparations passed. Each report included the earlier checks. The [0.90 installer](install_childwait.sh) runs the complete series as the G4 user. The Python tests cover host process behavior and do not register system services.
+
+| G4 stage | Verified observation |
+| --- | --- |
+| [0.81](child81.py) | A answered after the parent collected B’s exit status. |
+| [0.82](child82.py) | Replacement C started after B exited and A still answered. |
+| [0.83](child83.py) | Success stopped retries and a second failure reached the retry limit. |
+| [0.84](child84.py) | The parent matched statuses in both release orders. |
+| [0.85](child85.py) | Both pipes were ready together and the statuses matched in both trials. |
+| [0.86](child86.py) | The parent saw EOF while each child was still alive. |
+| [0.87](child87.py) | A kept a shared pipe open and replied after B exited. |
+| [0.88](child88.py) | The parent verified 256 KiB from each child before collecting statuses. |
+| [0.89](child89.py) | B’s buffered data survived replacement. Both streams matched through EOF in either read order. |
+
+### 0.90-ChildWait
+
+The [G4 check](child90.py) verifies the hash of [c_90.sh](c_90.sh) before running only its child checks. The [report](report90.py) confirmed two tokens and three waits by saved PID. Bash starts A and B, collects B’s status 7, starts C and collects C=3 then A=0. The two nonzero codes are intentional. The order of collection does not establish the order in which the children actually exited.
+
+On the iBook the PASS line scrolled away. The verified script checks the read-only root, tokens and waits before printing the handoff seen in the photo. This supports an inferred pass for the Bash check. The photographed PID 2 checkpoint reached the same deliberate stop as 0.80. See the [hardware log](../CHANGELOG.md#090-childwait--passed) for the observed values. Sahara retained PID 1.
+
+The [offline suite](test_childwait90.py) checks PID selection, incorrect statuses, unexpected output and the PowerPC model. The public sources use versioned script names. Keep the private supervisor reference and local inputs outside version control.

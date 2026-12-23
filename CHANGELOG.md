@@ -2,6 +2,20 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 0.90-ChildWait · Passed
+
+**iBook G3.** The console showed the diagnostic shell at PID 2 under PID 1 handing off to the 0.90 checkpoint. The fault PC and exception subcode both matched `0x000158cc`. LR was `0x0000a40c`, the exception code was 2, raw wait status was 4 and the Sahara supervisor finished.
+
+**Evidence for the child check.** The PASS line scrolled away before the tester could read it. The [verified wrapper](diagnostics/c_90.sh) returns before the photographed handoff unless the tokens and saved-PID waits match B=7, C=3 and A=0. The wait sequence is inferred from that control flow. Actual exit order was unconstrained. Sahara stayed at PID 1.
+
+**G4 preparation.** The 85-line report directly confirmed the Bash result. The three file hashes and modes matched on readback. The checkpoint matched 0.80 byte for byte.
+
+**Offline testing.** The standalone and capture-backed suites each passed 69 tests. In 21 simulated wrapper cases only the valid case reached the mock checkpoint.
+
+## 0.81–0.89 · G4 preparation
+
+All nine reports passed. The [host checks](diagnostics/README.md#081-childorder) covered independent child replies, replacement, retry limits, exit order and pipe handling. These stages have no separate iBook results.
+
 ## 0.80-ChildStatus · Passed
 
 **iBook G3.** The tester confirmed the [Bash child check](diagnostics/c_80.sh) passed with distinct tokens and exit codes 0 and 7. The diagnostic then reached the intentional stop. The reported fault PC and exception subcode both matched `0x000158cc`. Raw wait status was `4` and the supervisor finished. Bash collected the child results before the PID 2 checkpoint ran. Sahara remained at PID 1.

@@ -2,7 +2,7 @@
 
 ## Hardware checkpoints
 
-[0.80 ChildStatus](diagnostics/README.md#080-childstatus) passed on the 800 MHz iBook G3. Keep the 0.40, 0.50, 0.60, 0.70 and 0.80 stages and the private 0.36 capture for regression checks. Keep the root read-only and service callbacks disabled in diagnostic runs.
+[0.90 ChildWait](diagnostics/README.md#090-childwait) passed on the 800 MHz iBook G3. Keep the 0.40, 0.50, 0.60, 0.70, 0.80 and 0.90 stages and the private 0.36 capture for regression checks. Keep the root read-only and service callbacks disabled in diagnostic runs.
 
 The [spare clone trial](CHANGELOG.md#079ad--spare-clone-restored) established recovery to the console. Determine how far startup gets after BSD root selection before drawing conclusions about Apple’s `launchd` as PID 1. Keep the working drive separate from boot experiments.
 
