@@ -2,7 +2,7 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work!
+This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
 **[0.80 ChildStatus passed on the 800 MHz iBook G3](CHANGELOG.md#080-childstatus--passed)**
 
@@ -58,7 +58,7 @@ Keep an independent backup and use a spare test drive. The supervisor starts a p
 
 - [**Hrutkay Mods**](https://github.com/HrutkayMods) leads the project and tests each milestone on real PowerPC hardware.
 - **ChatGPT (OpenAI Codex)** assists with PowerPC instruction analysis, diagnostic code, automated tests and documentation.
-- [**z970**](Https://forums.macrumors.com/members/z970.1080964/) Created Sorbet Leopard, the foundation of this project
+- [**z970 aka zgxSystems**](https://github.com/zgxSystems) created Sorbet Leopard, the foundation of this project
 
 ## Help with the project
 
