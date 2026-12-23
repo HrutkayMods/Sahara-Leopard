@@ -2,6 +2,16 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 1.10-ChildJobJoin · Passed
+
+**iBook G3.** On a read-only HFS root, `s110 check` showed `0/0/run 7/0/skip 0/3/skip` and returned to the prompt. Both jobs recovered in the first trial. In the second the left job exhausted its retry, and in the third the right job stopped immediately. Only the first trial ran the shared follow-up.
+
+The separate acceptance run replaced the diagnostic shell at PID 2 under PID 1. The fault PC and exception subcode both matched the planned `0x000158cc`. LR was `0x0000a40c`, the exception code was 2 and the raw wait status was 4. The supervisor finished. Sahara remained at PID 1 throughout.
+
+**G4 preparation.** The [1.01–1.10 checks](diagnostics/README.md#101-childrelay) passed. Version 1.03 was verified in place. The other nine reports recorded fresh installs. Each staged script matched its package, and the checkpoint and library hashes stayed unchanged. Only 1.10 in this batch ran on the G3.
+
+**Offline simulation.** Both 1.10 suites passed 127 tests each. Six controlled trials exercised both job completion orders. The checkpoint model retained the 0.70 plan.
+
 ## 1.00-ChildPipeline · Passed
 
 **iBook G3.** The first console photo shows a read-only HFS root, the token checks, waits by PID in the order B=7, C=3, A=0 and two successful pipelines. Each consumer checked 32 records. X returned producer and consumer statuses 7 and 0. Y returned 0 and 7. Both 7s were intentional. The shell returned to the prompt.
