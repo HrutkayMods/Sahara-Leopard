@@ -4,9 +4,9 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[1.10 ChildJobJoin passed on the 800 MHz iBook G3](CHANGELOG.md#110-childjobjoin--passed)**
+**[1.20 ChildDualRetry passed on the 800 MHz iBook G3](CHANGELOG.md#120-childdualretry--passed)**
 
-Two Bash jobs retried independently. Their shared follow-up ran when both recovered and stayed off in both failure cases. The shell returned to the prompt. A second run reached the planned stop at `0x000158cc` under the Sahara supervisor.
+After two job groups failed, Bash retried both. In each wait order the shared job ran once, when both groups recovered, and skipped the other three cases. The prompt returned. A separate run reached the planned stop at `0x000158cc`.
 
 Sahara runs an interactive console with its own supervisor at PID 1. On a separate clone, an attempt to start Apple’s original `launchd` stopped producing visible output after root device selection. Its execution as PID 1 remains unconfirmed. Restoring the supervisor brought the console back. System services, login and the desktop are still ahead.
 
@@ -26,7 +26,7 @@ The Sahara supervisor stays at PID 1. Each of these tests replaces the diagnosti
 
 ## Explore the source
 
-The [test record through 1.10](diagnostics/README.md#private-queue-checkpoints) separates offline simulation, G4 preparation and iBook results. See [1.00 ChildPipeline](diagnostics/README.md#100-childpipeline) for pipeline checks and [1.10 ChildJobJoin](diagnostics/README.md#110-childjobjoin) for job dependencies.
+The [test record through 1.20](diagnostics/README.md#private-queue-checkpoints) separates offline simulation, G4 preparation and iBook results. See [1.10](diagnostics/README.md#110-childjobjoin) for the first shared job and [1.20](diagnostics/README.md#120-childdualretry) for retries across two groups.
 
 | Area | What you'll find |
 | --- | --- |

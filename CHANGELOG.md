@@ -2,6 +2,16 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 1.20-ChildDualRetry · Passed
+
+**iBook G3.** On a read-only HFS root, `s120 check` showed `AB-BA=1/3 BA-AB=1/3` and returned to `SaharaG3#`. Both groups deliberately failed on the first attempt. In each wait order the shared job ran only when both groups recovered on retry. It skipped the other three cases.
+
+The separate acceptance run replaced the diagnostic shell at PID 2. Both the fault PC and exception subcode matched the intended `0x000158cc`. LR was `0x0000a40c`, the exception code was 2 and the raw wait status was 4. The Sahara supervisor at PID 1 reported completion.
+
+**G4 preparation.** The [ten fresh installs from 1.11 through 1.20](diagnostics/README.md#111-childjobmatrix) passed. Each script matched its package. The checkpoint and library hashes stayed the same. Only 1.20 in this batch ran on the iBook G3.
+
+**Offline simulation.** The 1.20 standalone and capture-backed suites each passed 156 tests. In 32 separate timing trials neither retry started while either original group was running.
+
 ## 1.10-ChildJobJoin · Passed
 
 **iBook G3.** On a read-only HFS root, `s110 check` showed `0/0/run 7/0/skip 0/3/skip` and returned to the prompt. Both jobs recovered in the first trial. In the second the left job exhausted its retry, and in the third the right job stopped immediately. Only the first trial ran the shared follow-up.

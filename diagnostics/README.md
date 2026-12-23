@@ -6,7 +6,7 @@ The lab uses a G4 booted from its own disk to prepare copies on a separate FireW
 
 Use a lowercase `s` followed by the stage number for test folders from 0.29 onward. Starting with 0.30, name the G3 shell script `c.sh` in the package, installer, verification checks and test instructions.
 
-From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a verified 1.10 test volume, enter `source /s110/c.sh` and wait for the ready message. Run `s110 check` and record the full output and returning prompt. Only after both match the [expected result](#110-childjobjoin), run `s110 acc`. It repeats the checks and replaces the shell for that boot. Stop on any mismatch.
+From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a verified 1.20 test volume, enter `source /s120/c.sh` and wait for the ready message. Run `s120 check` and record the full output and returning prompt. Only after both match the [expected result](#120-childdualretry), run `s120 acc`. It repeats the checks and replaces the shell for that boot. Stop on any mismatch.
 
 Leave existing installations unchanged. For 0.32 use `source /s32/c.sh` followed by `s32 acc`. For 0.31 use `source /s31/c.sh` followed by `s31 acc`. For 0.29 use `source /s29/checks.sh` followed by `s29 accepted`. For 0.28 use `source /Sahara28/checks.sh`.
 
@@ -347,6 +347,8 @@ Each builder below starts with the exact hardware-tested 0.36 image. For the lab
 | 1.00 ChildPipeline | iBook pass | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childpipeline100.py) · [Tests](test_childpipeline100.py) · [Shell](c_100.sh) · [Readback](verify100.py) |
 | 1.01 ChildRelay | G4 verified | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childrelay101.py) · [Tests](test_childrelay101.py) · [Shell](c_101.sh) · [Readback](verify101.py) |
 | 1.10 ChildJobJoin | iBook pass | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childjobjoin110.py) · [Tests](test_childjobjoin110.py) · [Shell](c_110.sh) · [Readback](verify110.py) |
+| 1.11 ChildJobMatrix | G4 verified | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childjobmatrix111.py) · [Tests](test_childjobmatrix111.py) · [Shell](c_111.sh) · [Readback](verify111.py) |
+| 1.20 ChildDualRetry | iBook pass | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childdualretry120.py) · [Tests](test_childdualretry120.py) · [Shell](c_120.sh) · [Readback](verify120.py) |
 
 The negative runs cover 123 scenarios once for 0.37. Each later stage runs its fault scenarios under two scheduling orders and two port-name patterns. A passing negative run means the diagnostic stopped at the intended error address.
 
@@ -599,3 +601,37 @@ SaharaG3#
 The last three entries show the left status, right status and follow-up decision. The parent waited for both jobs, even when the right job stopped on 3. A separate run reached the [planned diagnostic stop](../CHANGELOG.md#110-childjobjoin--passed) at PID 2.
 
 **Offline simulation.** The [tests](test_childjobjoin110.py) check the saved PIDs, wait order and follow-up decision. The private capture supplies data for the PowerPC model. The public tree omits the private supervisor reference and generated files.
+
+### 1.11-ChildJobMatrix
+
+**G4 preparation.** The [nine job pairs](c_111.sh) produced one shared run and eight skips. The G4 verified fresh installations through 1.20, including file hashes and modes after sync. The [1.20 script](c_120.sh) includes the intervening tests.
+
+| G4 version | Observed behavior |
+| --- | --- |
+| 1.12 | Three pairs with incomplete or extra output were rejected. A clean pair ran. |
+| 1.13 | Sender failure on either or both sides blocked the follow-up. |
+| 1.14 | Receiver and combined failures blocked seven cases. One passed. |
+| 1.15 | Each wait order blocked 15 follow-ups and allowed one. |
+| 1.16 | An independent job returned 9 or 11 after the parent handled the other jobs. |
+| 1.17 | Only the successful group ran its follow-up, in both wait orders. |
+| 1.18 | One shared job ran and three were skipped per order. |
+| 1.19 | Retrying A or B alone gave two shared runs and two skips per group. |
+
+### 1.20-ChildDualRetry
+
+**G4 preparation.** The [host check](waitcheck120.py) and [readback](verify120.py) passed. Both groups first rejected their jobs. The parent waited for both exits before retrying, then reversed the order in which it collected results. Each order covered both groups recovering, A alone, B alone and neither.
+
+**iBook G3.** The read-only root check passed. These lines completed the first run.
+
+```text
+S120 GROUPS: AB and BA 80/0 then 0/80.
+S120 BARRIER: AB and BA each ran 1, skipped 3.
+S120 RETRY: A=2/2 B=2/2 (run/skip).
+S120 DUAL: AB-BA=1/3 BA-AB=1/3 (run/skip).
+Check complete. Shell retained.
+SaharaG3#
+```
+
+The shared job ran only after both groups recovered. The second run reached the [planned stop](../CHANGELOG.md#120-childdualretry--passed) at PID 2.
+
+**Offline simulation.** The [tests](test_childdualretry120.py) verify both rounds by PID. The unchanged PowerPC model covers 456 positive scenarios and 2,284 negative scenarios across 9,136 fault combinations.
