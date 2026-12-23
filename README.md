@@ -2,13 +2,13 @@
 
 An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Macintosh computers.
 
-**[0.80 ChildStatus passed on the 800 MHz iBook G3](CHANGELOG.md#080-childstatus--passed)**
+This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-Bash collected two distinct replies and the expected child exit codes, 0 and 7. The PID 2 diagnostic then repeated the 0.70 queue test and reached its planned stop at `0x000158cc`. The G4 had verified all three installed files on the test SSD.
+**[0.90 ChildWait passed on the 800 MHz iBook G3](CHANGELOG.md#090-childwait--passed)**
+
+The iBook reached the planned stop at `0x000158cc` after Bash checked three child exit statuses by process ID. The photo shows the handoff and final stop. The Bash result follows from the verified wrapper, which stops before the handoff if a check fails. **[0.91 ChildStreams](diagnostics/README.md#091-childstreams) awaits G4 testing.**
 
 Sahara runs an interactive console with its own supervisor at PID 1. On a separate clone, an attempt to start Apple’s original `launchd` stopped producing visible output after root device selection. Its execution as PID 1 remains unconfirmed. Restoring the supervisor brought the console back. System services, login and the desktop are still ahead.
-
-**[0.81 ChildOrder](diagnostics/README.md#081-childorder) is ready for G4 testing.** The offline test starts two Python children, releases the second first and checks that the first can still reply. Hardware results are pending.
 
 ## What runs on the iBook?
 
@@ -26,7 +26,7 @@ The Sahara supervisor stays at PID 1. Each of these tests replaces the diagnosti
 
 ## Explore the source
 
-The [0.41–0.81 test record](diagnostics/README.md#private-queue-checkpoints) distinguishes offline simulation and G4 preparation from the combined 0.50, 0.60, 0.70 and 0.80 runs on the iBook.
+The [0.41–0.91 test record](diagnostics/README.md#private-queue-checkpoints) separates simulation and G4 preparation from the 0.50, 0.60, 0.70, 0.80 and [0.90](diagnostics/README.md#090-childwait) iBook runs.
 
 | Area | What you'll find |
 | --- | --- |
@@ -58,6 +58,7 @@ Keep an independent backup and use a spare test drive. The supervisor starts a p
 
 - [**Hrutkay Mods**](https://github.com/HrutkayMods) leads the project and tests each milestone on real PowerPC hardware.
 - **ChatGPT (OpenAI Codex)** assists with PowerPC instruction analysis, diagnostic code, automated tests and documentation.
+- [**z970 aka zgxSystems**](https://github.com/zgxSystems) created Sorbet Leopard, the foundation of this project
 
 ## Help with the project
 

@@ -59,6 +59,8 @@ import test_milestoneguard71
 import test_childlifecycle79
 import test_childstatus80
 import test_childorder81
+import test_childwait90
+import test_childstreams91
 
 
 def exercise(module):
@@ -117,7 +119,7 @@ def replay(path):
             print("%s matched the recorded iBook stop at 0x%08x." % (stage,pc))
             previous = data
         # Each post-capture image builds directly from the verified s36.
-        # Only s40, s50, s60, s70 and s80 have separate hardware observations in this series.
+        # Only s40, s50, s60, s70, s80 and s90 have separate hardware observations in this series.
         later = [
             ("s37", test_queue, 0xa42c),
             ("s38", test_order, 0xa428),
@@ -157,6 +159,8 @@ def replay(path):
             ("s79", test_childlifecycle79, 0x158cc),
             ("s80", test_childstatus80, 0x158cc),
             ("s81", test_childorder81, 0x158cc),
+            ("s90", test_childwait90, 0x158cc),
+            ("s91", test_childstreams91, 0x158cc),
         ]
         for stage, module, target in later:
             image = macho_headers.inspect(module.prep.build(previous))[1]
@@ -175,7 +179,7 @@ def replay(path):
                         trace["repeat_ids"] == [0x5348] and trace["post_depths"] == [0],
                         "s70 queue isolation or final depth check incomplete")
                 print("s70 matched the iBook G3 stop at 0x000158cc and LR 0x0000a40c.")
-            elif stage in ("s71", "s79", "s80", "s81"):
+            elif stage in ("s71", "s79", "s80", "s81", "s90", "s91"):
                 require(module.CODE == test_queueisolation70.CODE, stage + " changed the s70 plan")
                 print(stage + " retained the s70 diagnostic. Physical reference verification is separate.")
             elif stage == "s61":
