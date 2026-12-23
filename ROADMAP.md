@@ -4,9 +4,9 @@
 
 [1.20 ChildDualRetry](diagnostics/README.md#120-childdualretry) passed on the 800 MHz iBook G3. Keep the 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00, 1.10 and 1.20 stages and the private 0.36 capture for regression checks. Keep the root read-only and service callbacks disabled in diagnostic runs.
 
-The [spare clone trial](CHANGELOG.md#079ad--spare-clone-restored) established recovery to the console. Determine how far startup gets after BSD root selection before drawing conclusions about Apple’s `launchd` as PID 1. Keep the working drive separate from boot experiments.
+The [1.30 spare trial](CHANGELOG.md#130-consolehandoff) reached a loader error after the PID 1 handoff request. The G4 verified recovery. Keep the working drive separate.
 
-Next, verify [1.21 ChildSharedStatus](diagnostics/README.md#121-childsharedstatus) on the G4. Both wait orders should report `0,7,3,3`. Check all three installed files after sync.
+Run [1.31 SubtypeCheck](diagnostics/README.md#131-subtypecheck) on the restored spare using the G4. Compare the original, checkpoint and possible single-user tools without starting them. Track executable loading, entry into Apple code, startup of launchctl and an interactive prompt as separate observations.
 
 ## From the console to a desktop
 

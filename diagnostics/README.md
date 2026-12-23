@@ -349,7 +349,8 @@ Each builder below starts with the exact hardware-tested 0.36 image. For the lab
 | 1.10 ChildJobJoin | iBook pass | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childjobjoin110.py) · [Tests](test_childjobjoin110.py) · [Shell](c_110.sh) · [Readback](verify110.py) |
 | 1.11 ChildJobMatrix | G4 verified | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childjobmatrix111.py) · [Tests](test_childjobmatrix111.py) · [Shell](c_111.sh) · [Readback](verify111.py) |
 | 1.20 ChildDualRetry | iBook pass | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childdualretry120.py) · [Tests](test_childdualretry120.py) · [Shell](c_120.sh) · [Readback](verify120.py) |
-| 1.21 ChildSharedStatus | Offline only | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childsharedstatus121.py) · [Tests](test_childsharedstatus121.py) · [Shell](c_121.sh) · [Readback](verify121.py) |
+| 1.21 ChildSharedStatus | G4 verified | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childsharedstatus121.py) · [Tests](test_childsharedstatus121.py) · [Shell](c_121.sh) · [Readback](verify121.py) |
+| 1.26 ChildFollowGate | G4 verified | `0x000158cc` | 456 | 9,136 | [Plan](plan_71.py) · [Builder](prepare_childfollowgate126.py) · [Tests](test_childfollowgate126.py) · [Shell](c_126.sh) · [Readback](verify126.py) |
 
 The negative runs cover 123 scenarios once for 0.37. Each later stage runs its fault scenarios under two scheduling orders and two port-name patterns. A passing negative run means the diagnostic stopped at the intended error address.
 
@@ -639,4 +640,20 @@ The shared job ran only after both groups recovered. The second run reached the 
 
 ### 1.21-ChildSharedStatus
 
-**Offline only.** With both groups successful, the [shared pipeline](c_121.sh) runs once. The [host check](waitcheck121.py) expects `AB=0,7,3,3 BA=0,7,3,3`. The four cases cover clean completion, producer failure, relay failure and both failures. With `pipefail` enabled the rightmost failure determines the pipeline exit. The [tests](test_childsharedstatus121.py) reject an unexpected exit. G4 preparation is pending.
+**G4 verified.** In both wait orders, the [shared pipeline](c_121.sh) returned `0,7,3,3` for success, producer failure, relay failure and both failures.
+
+### 1.26-ChildFollowGate
+
+**G4 verified.** The [cumulative script](c_126.sh) includes the intervening retry and follow-up checks. Job C returned zero after B recovered. It skipped the other two cases in each wait order. The [offline test](test_childfollowgate126.py) now changes whole assignment lines in the rejection case to avoid unrelated matches. The tested shell script is unchanged.
+
+### 1.30 ConsoleHandoff
+
+The spare used a standalone console program in place of the usual supervisor. [Inspection and console source](startup130.py) covers the earlier cache checks and reconstructs the trial image in memory. It includes no disk switch or installer. The [inspection tests](test_startup130.py) use fixtures. The [console model](test_console130.py) checks PID, single-user arguments, console setup, the request and returned errors.
+
+The first marker confirms Sahara was PID 1. The second precedes the request for `/sbin/launchd.original`. The [hardware observation](../CHANGELOG.md#130-consolehandoff) ends with a CPU subtype error. The loader message names no image. The original executable is the leading explanation because [dyld-97.1 checks its header](https://github.com/apple-oss-distributions/dyld/blob/dyld-97.1/src/dyld.cpp#L1483-L1493) [before linking](https://github.com/apple-oss-distributions/dyld/blob/dyld-97.1/src/dyld.cpp#L2862-L2883). The onset of the older 0.79A silence remains unknown.
+
+### 1.31 SubtypeCheck
+
+**G4 pending.** The [reader](startup131.py) requires the restored lab spare. It verifies the original, loader and earlier guarded checkpoint, then reads candidate tool headers. It never starts a program from the spare. The [tests](test_startup131.py) cover mismatched headers, changed dependencies, links and trial leftovers.
+
+The [PowerPC 750 row](https://github.com/apple-oss-distributions/dyld/blob/dyld-97.1/src/dyld.cpp#L1294-L1302) lists subtypes 9 and 0. Expect the original (10) to be excluded and the checkpoint (0) to be listed. The offline PPC32 comparison found 3,753 differing bytes beyond the fixed header, including non-code data. A listed subtype alone cannot establish that the instructions or dependencies will work.

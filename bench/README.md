@@ -57,4 +57,4 @@ The [1.01 relay](../diagnostics/test_childrelay101.py) and [1.10 job tests](../d
 
 The [1.11 suite](../diagnostics/test_childjobmatrix111.py) covers nine pairs of job outcomes. The [1.20 suite](../diagnostics/test_childdualretry120.py) includes the intermediate Bash checks from 1.12 through 1.19. It exercises both wait orders and all four outcomes of retrying two failed groups. The PowerPC plan remains unchanged. See the [hardware log](../CHANGELOG.md#120-childdualretry--passed) for the separate G3 result.
 
-The [1.21 suite](../diagnostics/test_childsharedstatus121.py) checks producer and relay failures inside the shared pipeline. Its hardware result is pending.
+The [1.21 suite](../diagnostics/test_childsharedstatus121.py) checks producer and relay failures inside the shared pipeline. The G4 verified both orders. The [1.26 suite](../diagnostics/test_childfollowgate126.py) covers the dependent job after retry. Neither stage ran on the G3.
