@@ -2,6 +2,18 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 1.30 ConsoleHandoff
+
+**iBook G3.** After selecting the FireWire root, the console reported Sahara at PID 1 and then the request for the original Apple `launchd` with `-s`. The next visible line was `dyld: incompatible cpu-subtype`. No single-user prompt or Apple startup was confirmed. This trial did not use the earlier PID 2 checkpoint. There is no fault PC or wait status to compare.
+
+**G4 preparation and recovery.** Versions 1.27–1.29 inspected the restored spare. All 96 differing libSystem sites in the cache matched the on-disk system copy. This comparison cannot show which image ran. Version 1.30 verified the two uncached launchctl paths on disk, the original Apple file and the saved supervisor. After the trial the G4 reported `BASELINE`, confirming the original Sahara supervisor was active again. A subsequent G3 boot has not been tested.
+
+**Offline checks.** The 47 [inspection and console tests](diagnostics/README.md#130-consolehandoff) passed. The simulator stops at the handoff request. Only the physical G3 supplied the loader error.
+
+## 1.21–1.26 Child job checks
+
+**G4 only.** All six stages passed installation and readback. The scripts changed while the checkpoint and companion library stayed identical. Both wait orders returned shared pipeline statuses `0,7,3,3`. By 1.26, job C ran after B recovered and stayed blocked after a failed or skipped retry. No G3 pass is claimed for these six versions.
+
 ## 1.20-ChildDualRetry · Passed
 
 **iBook G3.** On a read-only HFS root, `s120 check` showed `AB-BA=1/3 BA-AB=1/3` and returned to `SaharaG3#`. Both groups deliberately failed on the first attempt. In each wait order the shared job ran only when both groups recovered on retry. It skipped the other three cases.

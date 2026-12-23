@@ -4,15 +4,15 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[1.20 ChildDualRetry passed on the 800 MHz iBook G3](CHANGELOG.md#120-childdualretry--passed)**
+**[1.30 ConsoleHandoff on the iBook G3](CHANGELOG.md#130-consolehandoff) — dyld reported a CPU subtype mismatch**
 
-After two job groups failed, Bash retried both. In each wait order the shared job ran once, when both groups recovered, and skipped the other three cases. The prompt returned. A separate run reached the planned stop at `0x000158cc`.
+On the spare FireWire drive, Sahara attached the console as PID 1 and requested Apple’s original `launchd` in single-user mode. The next line was `dyld: incompatible cpu-subtype`. The G4 later verified the restored Sahara supervisor.
 
-Sahara runs an interactive console with its own supervisor at PID 1. On a separate clone, an attempt to start Apple’s original `launchd` stopped producing visible output after root device selection. Its execution as PID 1 remains unconfirmed. Restoring the supervisor brought the console back. System services, login and the desktop are still ahead.
+This is the first visible loader error from this handoff. Apple’s `launchd` has yet to reach a confirmed startup as PID 1. The [1.20 console test](CHANGELOG.md#120-childdualretry--passed) remains the latest successful guarded run. System services, login and the desktop are still ahead.
 
 ## What runs on the iBook?
 
-The Sahara supervisor stays at PID 1. Each of these tests replaces the diagnostic shell with a guarded copy of `launchd` at PID 2 for one boot. The root volume stays read-only and service callbacks stay disabled.
+In the earlier tests below, the Sahara supervisor stays at PID 1. Each of these tests replaces the diagnostic shell with a guarded copy of `launchd` at PID 2 for one boot. The root volume stays read-only and service callbacks stay disabled.
 
 - **[0.33-Handler](diagnostics/README.md#033-handler)** connected a separate client to the private handler and verified the expected rejection of one unknown request.
 - **[0.34-HandlerSeries](diagnostics/README.md#034-handlerseries)** matched 16 consecutive requests to their replies across the two processes.
@@ -26,7 +26,7 @@ The Sahara supervisor stays at PID 1. Each of these tests replaces the diagnosti
 
 ## Explore the source
 
-The [test record through 1.20](diagnostics/README.md#private-queue-checkpoints) separates offline simulation, G4 preparation and iBook results. See [1.10](diagnostics/README.md#110-childjobjoin) for the first shared job and [1.20](diagnostics/README.md#120-childdualretry) for retries across two groups.
+The [console handoff](diagnostics/README.md#130-consolehandoff) and [earlier checkpoint tests](diagnostics/README.md#private-queue-checkpoints) use different startup paths. See the hardware log for what ran on the iBook and what was tested only on the G4 or offline.
 
 | Area | What you'll find |
 | --- | --- |

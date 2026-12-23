@@ -635,3 +635,8 @@ SaharaG3#
 The shared job ran only after both groups recovered. The second run reached the [planned stop](../CHANGELOG.md#120-childdualretry--passed) at PID 2.
 
 **Offline simulation.** The [tests](test_childdualretry120.py) verify both rounds by PID. The unchanged PowerPC model covers 456 positive scenarios and 2,284 negative scenarios across 9,136 fault combinations.
+### 1.30 ConsoleHandoff
+
+The spare used a standalone console program in place of the usual supervisor. [Inspection and console source](startup130.py) covers the earlier cache checks and reconstructs the trial image in memory. It includes no disk switch or installer. The [inspection tests](test_startup130.py) use fixtures. The [console model](test_console130.py) checks PID, single-user arguments, console setup, the request and returned errors.
+
+The first marker confirms Sahara was PID 1. The second precedes the request for `/sbin/launchd.original`. The [hardware observation](../CHANGELOG.md#130-consolehandoff) ends with a CPU subtype error. The loader message names no image. The original executable is the leading explanation because [dyld-97.1 checks its header](https://github.com/apple-oss-distributions/dyld/blob/dyld-97.1/src/dyld.cpp#L1483-L1493) [before linking](https://github.com/apple-oss-distributions/dyld/blob/dyld-97.1/src/dyld.cpp#L2862-L2883). The onset of the older 0.79A silence remains unknown.
