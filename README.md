@@ -4,9 +4,9 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[1.00 ChildPipeline passed on the 800 MHz iBook G3](CHANGELOG.md#100-childpipeline--passed)**
+**[1.10 ChildJobJoin passed on the 800 MHz iBook G3](CHANGELOG.md#110-childjobjoin--passed)**
 
-Bash verified two 32-record pipelines on the iBook and collected the exit status of each process. The first check returned to the prompt. A separate run reached the planned diagnostic stop at `0x000158cc` under the Sahara supervisor. **[1.01 ChildRelay](diagnostics/README.md#101-childrelay) awaits G4 testing.**
+Two Bash jobs retried independently. Their shared follow-up ran when both recovered and stayed off in both failure cases. The shell returned to the prompt. A second run reached the planned stop at `0x000158cc` under the Sahara supervisor. **[1.11 ChildJobMatrix](diagnostics/README.md#111-childjobmatrix) awaits G4 testing.**
 
 Sahara runs an interactive console with its own supervisor at PID 1. On a separate clone, an attempt to start Apple’s original `launchd` stopped producing visible output after root device selection. Its execution as PID 1 remains unconfirmed. Restoring the supervisor brought the console back. System services, login and the desktop are still ahead.
 
@@ -26,7 +26,7 @@ The Sahara supervisor stays at PID 1. Each of these tests replaces the diagnosti
 
 ## Explore the source
 
-The [test record through 1.01](diagnostics/README.md#private-queue-checkpoints) separates offline simulation and G4 preparation from iBook results, including [0.90 ChildWait](diagnostics/README.md#090-childwait) and [1.00 ChildPipeline](diagnostics/README.md#100-childpipeline).
+The [test record through 1.11](diagnostics/README.md#private-queue-checkpoints) separates offline simulation, G4 preparation and iBook results. See [1.00 ChildPipeline](diagnostics/README.md#100-childpipeline) for pipeline checks and [1.10 ChildJobJoin](diagnostics/README.md#110-childjobjoin) for job dependencies.
 
 | Area | What you'll find |
 | --- | --- |

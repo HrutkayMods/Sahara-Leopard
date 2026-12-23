@@ -40,11 +40,11 @@ The simulator starts at selected diagnostic routines with initialized state. Mac
 
 ## Replaying the later checkpoints
 
-Replay builds 0.37 through 0.71 and the cumulative builds at 0.79, 0.80, 0.81, 0.90, 0.91 and 1.00 plus 1.01 in memory from the verified 0.36 checkpoint. The capture predates these images. Each builder checks its output hash. The replay checks modeled success and failure paths against the [stage table](../diagnostics/README.md#private-queue-checkpoints).
+Replay builds 0.37 through 0.71 and the cumulative builds at 0.79, 0.80, 0.81, 0.90, 0.91, 1.00, 1.01 and 1.10 plus 1.11 in memory from the verified 0.36 checkpoint. The capture predates these images. Each builder checks its output hash. The replay checks modeled success and failure paths against the [stage table](../diagnostics/README.md#private-queue-checkpoints).
 
 The iBook ran 0.40, 0.50, 0.60 and 0.70. Their recorded PCs were `0x0000a420`, `0x000066a0`, `0x00015858` and `0x000158cc`, respectively. Each reported LR `0x0000a40c`. For 0.70 the model also checks depth before and after removal, zero members after timeout, depth before direct receipt and the final empty queue. The intermediate builds have G4 preparation and offline results only.
 
-Replay compares the 0.71 plan and the cumulative plans through 1.01 with 0.70. The [0.79 suite](../diagnostics/test_childlifecycle79.py) checks the cumulative preparation changes from 0.72 onward using temporary files. Its child lifecycle test starts two short-lived Python processes on the host running the tests. The private capture supplies data only. It cannot confirm G3 service startup.
+Replay compares the 0.71 plan and the cumulative plans through 1.11 with 0.70. The [0.79 suite](../diagnostics/test_childlifecycle79.py) checks the cumulative preparation changes from 0.72 onward using temporary files. Its child lifecycle test starts two short-lived Python processes on the host running the tests. The private capture supplies data only. It cannot confirm G3 service startup.
 
 
 The 0.80 iBook run also reached `0x000158cc`. The [0.80 suite](../diagnostics/test_childstatus80.py) tests Bash child outputs and statuses separately from the PowerPC model. The tester confirmed both parts on hardware.
@@ -53,4 +53,6 @@ The [0.90 suite](../diagnostics/test_childwait90.py) includes the G4 child tests
 
 The [1.00 suite](../diagnostics/test_childpipeline100.py) includes the 0.91–0.99 host checks. It tests missing and extra pipeline records, exit statuses and the return to the prompt. The [hardware log](../CHANGELOG.md#100-childpipeline--passed) records both parts of the 1.00 G3 run separately.
 
-The [1.01 suite](../diagnostics/test_childrelay101.py) adds a middle process to the Bash pipeline and checks all three exit statuses. G4 testing is pending.
+The [1.01 relay](../diagnostics/test_childrelay101.py) and [1.10 job tests](../diagnostics/test_childjobjoin110.py) share the existing PowerPC plan. The latter include the intermediate Bash checks from 1.02 to 1.09. They check waits by PID, independent retries and the decision to start a shared follow-up. The [hardware log](../CHANGELOG.md#110-childjobjoin--passed) records the separate G3 run.
+
+The [1.11 suite](../diagnostics/test_childjobmatrix111.py) checks all nine pairs of job outcomes. Its hardware result is pending.
