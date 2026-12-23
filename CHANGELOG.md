@@ -2,15 +2,37 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
-## 1.31 SubtypeCheck
+## 1.41 SubtypePair
 
-**Offline only.** The [read-only comparison](diagnostics/README.md#131-subtypecheck) passed eight unit tests. A simulated disk test used captured references, a rebuilt checkpoint and stand-in shell tools. Physical G4 results are pending.
+**Offline only.** Twelve tests passed for the [project-built pair](diagnostics/README.md#141-subtypepair). Both programs have the same instructions and load requests. Only the CPU subtype byte differs. Native G4 validation is pending.
+
+## 1.40 ConsoleCompare
+
+**iBook G3.** The restored spare returned to the Sahara console. The shell reported PID 2 under PID 1. The mount check returned zero and showed a read-only HFS root and devfs. Both child commands inherited the console’s existing compatibility library path.
+
+| Command | Observed output | Shell status |
+| --- | --- | --- |
+| `/bin/bash -c 'echo S140-A'` | `S140-A` | 0 |
+| `/bin/echo S140-B` | `dyld: incompatible cpu-subtype` with no standalone marker | 133 |
+
+The prompt returned after each command. The same diagnostic seen in [1.30](#130-consolehandoff) can occur outside PID 1. Bash and echo differ in code and dependencies. The result leaves the rejected image in 1.30 unresolved. No Apple service manager was started in 1.40. The value 133 is a shell status. No supervisor wait word or fault PC was reported.
+
+**G4 preparation.** The [read-only preflight](diagnostics/README.md#140-consolecompare) verified the restored spare, the mount helper and its library, and five compatibility libraries. Bash declared PPC32 subtype 0 and echo declared subtype 10.
+
+**Offline checks.** All 110 package tests passed. A simulated volume also passed 15 rejection checks, including a changed utility subtype and a changed mount helper.
+
+## 1.31–1.39 G4 inspection
+
+- **1.31–1.34.** The saved Apple executable declared subtype 10 and the guarded checkpoint declared 0. The PPC32 slices also differed at 3,753 bytes beyond the fixed header. Static entry walks found ten selected instruction matches in the original and none in the checkpoint.
+- **1.35–1.37.** A tuple-counting error stopped the first 1.35 report. Version 1.35A corrected the reporter. Extending the scan past 16 words found the shell store at +160 on word 17. The apparent gap disappeared for every modeled alignment.
+- **1.38.** The four loader initializer paths together covered 218 words in `__StaticInit` and 1,955 in `__text`. There were no selected matches. Five transitions left those sections and 25 indirect transfers remained unresolved.
+- **1.39.** All eight candidate utilities and the separately inventoried sysctl declared subtype 10. There was no matched pair. These were G4 file inspections and models only.
 
 ## 1.30 ConsoleHandoff
 
 **iBook G3.** After selecting the FireWire root, the console reported Sahara at PID 1 and then the request for the original Apple `launchd` with `-s`. The next visible line was `dyld: incompatible cpu-subtype`. No single-user prompt or Apple startup was confirmed. This trial did not use the earlier PID 2 checkpoint. There is no fault PC or wait status to compare.
 
-**G4 preparation and recovery.** Versions 1.27–1.29 inspected the restored spare. All 96 differing libSystem sites in the cache matched the on-disk system copy. This comparison cannot show which image ran. Version 1.30 verified the two uncached launchctl paths on disk, the original Apple file and the saved supervisor. After the trial the G4 reported `BASELINE`, confirming the original Sahara supervisor was active again. A subsequent G3 boot has not been tested.
+**G4 preparation and recovery.** Versions 1.27–1.29 inspected the restored spare. All 96 differing libSystem sites in the cache matched the on-disk system copy. This comparison cannot show which image ran. Version 1.30 verified the two uncached launchctl paths on disk, the original Apple file and the saved supervisor. After the trial the G4 reported `BASELINE`, confirming the original Sahara supervisor was active again. The [1.40 console check](#140-consolecompare) later confirmed recovery on the G3.
 
 **Offline checks.** The 47 [inspection and console tests](diagnostics/README.md#130-consolehandoff) passed. The simulator stops at the handoff request. Only the physical G3 supplied the loader error.
 

@@ -654,6 +654,18 @@ The first marker confirms Sahara was PID 1. The second precedes the request for 
 
 ### 1.31 SubtypeCheck
 
-**G4 pending.** The [reader](startup131.py) requires the restored lab spare. It verifies the original, loader and earlier guarded checkpoint, then reads candidate tool headers. It never starts a program from the spare. The [tests](test_startup131.py) cover mismatched headers, changed dependencies, links and trial leftovers.
+**G4 verified.** The [reader](startup131.py) requires the restored lab spare. It verifies the original, loader and earlier guarded checkpoint, then reads candidate tool headers. It never starts a program from the spare. The [tests](test_startup131.py) cover mismatched headers, changed dependencies, links and trial leftovers.
 
-The [PowerPC 750 row](https://github.com/apple-oss-distributions/dyld/blob/dyld-97.1/src/dyld.cpp#L1294-L1302) lists subtypes 9 and 0. Expect the original (10) to be excluded and the checkpoint (0) to be listed. The offline PPC32 comparison found 3,753 differing bytes beyond the fixed header, including non-code data. A listed subtype alone cannot establish that the instructions or dependencies will work.
+The [PowerPC 750 row](https://github.com/apple-oss-distributions/dyld/blob/dyld-97.1/src/dyld.cpp#L1294-L1302) lists subtypes 9 and 0. The original (10) was excluded and the checkpoint (0) was listed in this model. The offline PPC32 comparison found 3,753 differing bytes beyond the fixed header, including non-code data. A listed subtype alone cannot establish that the instructions or dependencies will work.
+
+### 1.40 ConsoleCompare
+
+The [cumulative reader](startup140.py) includes the checks developed in 1.31–1.39. The [wrapper](stage140.sh) saves a report on the G4. It requires the restored FireWire lab spare and reads its files without running them. The [tests](test_startup140.py) use synthetic inputs for the inventory and PowerPC path models.
+
+On the G3, the existing supervisor remained at PID 1. After checking the shell identity and read-only root, the tester ran a new Bash process with its built-in echo, then the external echo executable. The [results](../CHANGELOG.md#140-consolecompare) record each marker and shell status separately. This comparison involved no checkpoint replacement or boot-file switch.
+
+### 1.41 SubtypePair
+
+**G4 pending.** The [builder](pair141.py) constructs two original thin PPC32 marker programs, one for subtype 0 and one for 10. Both request dyld and libSystem. The builder verifies that only the low byte of the subtype field differs. It runs them individually in a temporary directory at the same path with a minimal environment, then removes them. It never modifies a system executable.
+
+The [wrapper](stage141.sh) runs on the internal Leopard G4 Desktop as an ordinary user with the test drives disconnected. Each program must print `S141 marker`, return 41 and produce no diagnostic. Stop on any mismatch. The [offline tests](test_pair141.py) check structure, simulate marker output and exercise cleanup. They cannot establish that the native loader accepts either image.

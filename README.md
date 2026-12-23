@@ -4,11 +4,11 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[1.30 ConsoleHandoff on the iBook G3](CHANGELOG.md#130-consolehandoff) — dyld reported a CPU subtype mismatch**
+**[1.40 ConsoleCompare on the iBook G3](CHANGELOG.md#140-consolecompare) — the CPU subtype error also occurs outside PID 1**
 
-On the spare FireWire drive, Sahara attached the console as PID 1 and requested Apple’s original `launchd` in single-user mode. The next line was `dyld: incompatible cpu-subtype`. The G4 later verified the restored Sahara supervisor. **[1.31 SubtypeCheck](diagnostics/README.md#131-subtypecheck) awaits G4 testing.**
+With the Sahara supervisor at PID 1 and the root mounted read-only, a Bash child printed its marker and returned zero. Running the external `/bin/echo` produced `dyld: incompatible cpu-subtype` and shell status 133. The diagnostic prompt returned.
 
-This is the first visible loader error from this handoff. Apple’s `launchd` has yet to reach a confirmed startup as PID 1. The [1.20 console test](CHANGELOG.md#120-childdualretry--passed) remains the latest successful guarded run. System services, login and the desktop are still ahead.
+The two programs use different libraries, so this comparison cannot isolate the cause of the [1.30 handoff failure](CHANGELOG.md#130-consolehandoff). Apple’s `launchd` remains unconfirmed as PID 1 on this setup. **[1.41 SubtypePair](diagnostics/README.md#141-subtypepair) awaits G4 testing.**
 
 ## What runs on the iBook?
 
@@ -26,7 +26,7 @@ In the earlier tests below, the Sahara supervisor stays at PID 1. Each of these 
 
 ## Explore the source
 
-The [console handoff](diagnostics/README.md#130-consolehandoff) and [earlier checkpoint tests](diagnostics/README.md#private-queue-checkpoints) use different startup paths. See the hardware log for what ran on the iBook and what was tested only on the G4 or offline.
+The [console comparison](diagnostics/README.md#140-consolecompare), [handoff](diagnostics/README.md#130-consolehandoff) and [guarded checkpoints](diagnostics/README.md#private-queue-checkpoints) answer different questions. The hardware log separates iBook results from G4 preparation and offline checks.
 
 | Area | What you'll find |
 | --- | --- |

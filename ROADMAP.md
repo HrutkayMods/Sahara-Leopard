@@ -4,9 +4,9 @@
 
 [1.20 ChildDualRetry](diagnostics/README.md#120-childdualretry) passed on the 800 MHz iBook G3. Keep the 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00, 1.10 and 1.20 stages and the private 0.36 capture for regression checks. Keep the root read-only and service callbacks disabled in diagnostic runs.
 
-The [1.30 spare trial](CHANGELOG.md#130-consolehandoff) reached a loader error after the PID 1 handoff request. The G4 verified recovery. Keep the working drive separate.
+The [1.40 comparison](CHANGELOG.md#140-consolecompare) reproduced the [1.30 loader message](CHANGELOG.md#130-consolehandoff) in a child process. The shell returned on the restored spare. Keep the working drive separate.
 
-Run [1.31 SubtypeCheck](diagnostics/README.md#131-subtypecheck) on the restored spare using the G4. Compare the original, checkpoint and possible single-user tools without starting them. Track executable loading, entry into Apple code, startup of launchctl and an interactive prompt as separate observations.
+Validate [1.41 SubtypePair](diagnostics/README.md#141-subtypepair) on the G4 before considering a G3 comparison. Track loader acceptance, entry into Apple code, launchctl startup and an interactive prompt separately.
 
 ## From the console to a desktop
 
