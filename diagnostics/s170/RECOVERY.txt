@@ -1,0 +1,90 @@
+Sahara Leopard 1.70 | PID1Trial | Recovery and optional boot
+=============================================================
+
+Keep this page and the intact folder on the G4. Keep the main SSD
+unplugged throughout. The switch persists across reboots. There is
+no automatic rollback. Do not proceed if the spare holds the only
+copy of any data, the G4 is unavailable, or you cannot select this
+specific spare for a single-user boot.
+
+RECOVERY FIRST  /  G4 INTERNAL STARTUP DISK
+--------------------------------------------
+After any boot attempt, power the G3 fully off before moving the HDD.
+Connect the same FireWire spare to the G4 as its only external disk.
+Cancel any prompt to repair or initialize it and stop if one appears.
+In a normal G4 Terminal run
+
+cd "$HOME/Desktop/Sahara-Leopard-1.70-PID1Trial" && bash stage170p.sh status
+
+Read the S170P STATUS line.
+
+  BASELINE        Sahara's original supervisor is active. No switch needed.
+  ARMED           The trial is installed. Restore below.
+  INTERRUPTED     A partial switch or cleanup was recognized. Restore below.
+  RESTORE_ONLY    A trial file is missing or unexpected. Restore below.
+  REVIEW          Leave the files alone and send the report. Do not boot.
+
+For ARMED, INTERRUPTED or RESTORE_ONLY, use the same Terminal window.
+
+bash stage170p.sh restore
+
+Enter the G4 administrator password if prompted. Match the printed
+device identifier to the physical FireWire spare in Disk Utility.
+At Proceed? [y/N] type y only for that spare. Type n or press Return
+to cancel. Expect S170P RESTORED. Then verify with a separate command.
+
+bash stage170p.sh status
+
+Expect S170P STATUS BASELINE. Send the restore and final status reports.
+The restore returns the saved supervisor. It can leave an unexpected
+file for review even after the supervisor is back. It cannot undo OS
+writes or repair damage to the filesystem.
+
+If status or restore stops, a command fails, or anything is unfamiliar,
+keep the spare on the G4 and send the Terminal output. Do not boot,
+delete, rename, change permissions or force a repair.
+
+OPTIONAL SWITCH  /  ONLY AFTER THE G4 CHECK REPORT HAS BEEN REVIEWED
+---------------------------------------------------------------------
+Use the same G4, folder and spare. Keep the G4 on power and close
+applications using the spare. Run as your normal user.
+
+cd "$HOME/Desktop/Sahara-Leopard-1.70-PID1Trial" && bash stage170p.sh arm
+
+Enter the G4 administrator password if prompted. Confirm the physical
+disk and device identifier in Disk Utility. A matching name alone is
+insufficient. At Proceed? [y/N] type y only for the expendable spare.
+Type n or press Return to cancel.
+
+The initial STATUS BASELINE describes the disk before the change.
+Require S170P ARMED at the end with no errors. Check separately.
+
+bash stage170p.sh status
+
+Require S170P STATUS ARMED. On any failure skip the boot and follow
+the recovery section above. Keep all numbered reports.
+
+ONE G3 OBSERVATION
+------------------
+Eject the spare cleanly from the G4. With the G3 off, connect only the
+spare as external storage. Disconnect networking. Select the spare
+as in the earlier trial and request single-user startup with Command-S.
+Do not save firmware changes or boot arguments.
+
+Take video from startup and a photo of the last readable screen.
+Include BSD root and any later messages. Do not enter shell commands,
+type exit, mount read-write or attempt a second boot.
+
+  S170P A       The Sahara console program is running as PID 1.
+  S170P B       It is about to request /sbin/launchd.s170 with -s.
+  STOP          Record the entire line, including any returned errno.
+  dyld loaded   A line naming launchd.s170 shows the loader got that far.
+
+Neither A nor B proves Apple code ran. Record any initializer line,
+Apple startup output, launchctl message, single-user banner, prompt
+or panic. Silence alone cannot establish where startup stopped.
+
+Use normal shutdown if available. A forced shutdown on a hung machine
+can lose writes or damage the filesystem. Never unplug a running disk.
+Prevent another trial boot. Once the G3 is fully off, return the spare
+to the G4 and follow RECOVERY FIRST above, even if a prompt appeared.

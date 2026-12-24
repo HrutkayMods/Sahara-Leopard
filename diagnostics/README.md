@@ -1,6 +1,6 @@
 # Diagnostic source
 
-The lab uses a G4 booted from its own disk to prepare copies on a separate FireWire test volume. The iBook then boots that volume with its root mounted read-only. The scripts here cover selected stages of that workflow. They cannot create the initial boot environment.
+The lab uses a G4 booted from its own disk to prepare copies on a separate FireWire test volume. The shell diagnostics require a read-only root. The 1.70 PID 1 trial could write to the spare. The scripts here cover selected stages of that workflow. They cannot create the initial boot environment.
 
 ## G3 test folders
 
@@ -686,3 +686,13 @@ The [1.60 builder](s160/stage160.py) verifies the earlier diagnostics and create
 On the prepared G3, source `/s160/c.sh` and run `s160 c` once. The longer `s160 check` also works. These pipe tests retain the shell and have no `acc` step. The [wrapper](s160/c.sh) verifies the PID 2 shell under PID 1 and the read-only HFS root with devfs. A and A2 repeat the 1.59 open control. B and C register both readers, then fill and drain one pipe at a time in opposite orders. [Both orders passed](../CHANGELOG.md#160-pipepair).
 
 Each run requires status 41, an exact marker line and all four expected library paths. A failed first control stops the test. If B fails, the wrapper skips C and repeats the control. Record the final output and stop on any mismatch.
+
+### 1.61 PipeBoth
+
+The [PipeBoth probes](s161/) passed on the physical iBook. Both readers appeared in the same poll. Draining either one left only the other reader. See [1.62 through 1.69](../CHANGELOG.md#pipe-and-initializer-checks-through-169) for the remaining pipe and initializer results. The G3 shell command for these stages is `sNNN c` after sourcing the corresponding `/sNNN/c.sh`.
+
+### 1.70 PID1Trial
+
+**Historical lab trial. The test iBook rebooted.** Read the [hardware result](../CHANGELOG.md#170-pid1trial) and [recovery procedure](s170/RECOVERY.txt) before reviewing the [switch script](s170/stage170p.sh). Arming replaces the active startup program on the lab spare until a manual G4 restore. It requires the earlier lab files and a dedicated, expendable FireWire volume. Keep the working SSD disconnected. Never run this trial on a production volume.
+
+The diagnostic shell is unavailable during the trial. There is no `s170 c` step. The G4 restored the prior supervisor after the recorded run. The [console tests](s170/test_console170p.py) and [switch tests](s170/test_switch170p.py) use a model and temporary files on a development host.

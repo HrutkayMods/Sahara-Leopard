@@ -6,12 +6,14 @@
 
 The [1.40 comparison](CHANGELOG.md#140-consolecompare) reproduced the [1.30 loader message](CHANGELOG.md#130-consolehandoff) in a child process. The shell returned on the restored spare. Keep the working drive separate.
 
-The [1.60 G3 tests](CHANGELOG.md#160-pipepair) confirmed that one queue distinguished two pipe readers when one was ready at a time. Next, check whether the queue reports both readers when both pipes contain data. Track entry into Apple code, launchctl startup and a single-user prompt separately.
+The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer call for a modified copy of Apple’s `launchd` at PID 1. The iBook then reported a CPU subtype error and rebooted. The G4 verified restoration of the Sahara supervisor.
+
+Next, compare the PowerPC subtypes and direct library requests of `launchctl` and the two shells on the restored spare. Record the identity of the failing executable before changing any startup helper. Track completion of the initializer, entry into the service manager, and a usable single-user prompt separately.
 
 ## From the console to a desktop
 
 - Exercise service handling in isolation and document which paths require a writable filesystem.
-- Establish a recoverable boot path for testing the system service manager as PID 1.
+- Preserve the G4 recovery procedure and verify the restored supervisor after every startup trial.
 - Track essential service startup, login and graphics separately. A console pass establishes only the console milestone.
 - Document reproducible preparation and recovery steps before expanding hardware testing.
 

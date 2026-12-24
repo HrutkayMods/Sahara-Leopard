@@ -4,11 +4,11 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[1.60 PipePair passed on the iBook G3](CHANGELOG.md#160-pipepair)**
+**[1.70 PID1Trial on the iBook G3](CHANGELOG.md#170-pid1trial)**
 
-One event queue tracked two pipes independently. With data in one pipe at a time, the queue identified the right reader and byte count in both test orders. After each read emptied that pipe, the queue reported no events.
+The kernel identified the trial copy of Apple’s `launchd` as PID 1. The loader mapped the compatibility libraries and announced a call to the executable’s initializer. A CPU subtype error followed, then the iBook rebooted before a single-user prompt appeared.
 
-The Sahara supervisor still runs as PID 1. These tests used project programs on the read-only spare. Apple’s `launchd` remains unconfirmed as PID 1 after the [1.30 loader error](CHANGELOG.md#130-consolehandoff).
+The G4 restored the original Sahara supervisor on the spare and verified the baseline. The error did not identify the failing executable.
 
 ## What runs on the iBook?
 
