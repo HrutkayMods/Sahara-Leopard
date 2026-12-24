@@ -2,9 +2,44 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 1.71 StartupDeps
+
+**G4 check pending.** The [inventory](diagnostics/s171/) compares the original launchd, launchctl, sh and Bash with direct library candidates on disk and in the two compatibility directories. The [18 host tests](diagnostics/s171/test_startup171.py) passed with synthetic images and temporary files. An offline check also read the saved launchd and five compatibility libraries. No G3 boot is planned for this stage.
+
+## 1.70 PID1Trial
+
+**iBook G3 · PID 1 handoff confirmed. Single-user startup failed.** This run used [PID1Trial](diagnostics/s170/), a single `-s` boot on the spare. The G4 prepared a separate PowerPC slice of Apple’s launchd with subtype 0 in place of 10. The header change invalidated the copy’s signature. The original file, instructions and initializer address stayed unchanged. The trial did not change signature enforcement settings.
+
+| Observation | What it establishes |
+| --- | --- |
+| Sahara announced PID 1 and requested the trial executable. | The supervisor reached the handoff request. |
+| The kernel reported `p=1[launchd.s170]` and cleared `CS_VALID`. | PID 1 had switched to the trial image. |
+| dyld listed the trial image, libbsm, libgcc, libSystem and libmathCommon. | The loader progressed beyond the earlier [1.30 stop](#130-consolehandoff). |
+| dyld announced the call to `0x103e8` in `/sbin/launchd.s170`. | The loader reached the initializer call. Its return and entry into main remain unconfirmed. |
+| `dyld: incompatible cpu-subtype` appeared, followed by disk sync and `MACH Reboot`. | No single-user prompt appeared. The message supplied no process name, fault PC or wait status. |
+
+**Recovery on the G4.** The restore started in ARMED, verified the original Sahara supervisor and reported RESTORED. A separate readback reported BASELINE. This verifies the startup files checked by the script. It makes no claim about other operating system writes during the trial.
+
+**Offline.** The 32 host tests cover console behavior and switching and recovery with temporary files. [Recovery instructions](diagnostics/s170/RECOVERY.txt) accompany the source. The earlier InitReplay proposal was skipped.
+
 ## 1.61 PipeBoth
 
-**Offline only.** The [two-reader test](diagnostics/README.md#161-pipeboth) passed 57 host tests and 800 modeled cases. The model covered both event orders, duplicate readers, incorrect tags and unexpected events after draining. A mock volume passed 63 rejection checks and a repeat staging check. G4 preparation and G3 execution are pending.
+**iBook G3 · Passed.** [Both readers](diagnostics/s161/) appeared together with one byte in A and three in B. Draining A left B with three bytes. Draining B first left A with one. Each final poll was quiet. The earlier host run covered 57 tests and 800 modeled cases.
+
+### Pipe and initializer checks through 1.69
+
+The following child tests passed on the iBook with the root checked read-only and the shell retained. Each stage’s two controls and two probes reported status 41 with matching markers and library paths.
+
+| Stage | Observed result |
+| --- | --- |
+| [1.62 PipePartial](diagnostics/s162/) | Reading one byte from B changed the pair from A1 B3 to A1 B2. Both drain orders passed. |
+| [1.63 PipeTopUp](diagnostics/s163/) | Adding a byte to B changed A1 B2 to A1 B3. Both drain orders passed. |
+| [1.64 PipeEqual](diagnostics/s164/) | A2 B1 became A2 B2. The queue correctly identified the remaining reader even with equal counts. |
+| [1.65 InitCheck](diagnostics/s165/) | The entry check saw the initializer flag. The scan found 212 slots at both stages. |
+| [1.66 InitCalls](diagnostics/s166/) | The process ID stayed stable and string length matched across initialization and entry. |
+| [1.67 InitHeap](diagnostics/s167/) | Both zeroing and copying checks passed through entry and cleanup. |
+| [1.68 InitQueue](diagnostics/s168/) | The late poll and both early and late empty polls returned zero. Cleanup succeeded. |
+| [1.69 InitPipe](diagnostics/s169/) | Both timings reported four bytes ready, a quiet queue after draining and successful close. |
 
 ## 1.60 PipePair
 

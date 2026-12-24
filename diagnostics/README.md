@@ -1,6 +1,6 @@
 # Diagnostic source
 
-The lab uses a G4 booted from its own disk to prepare copies on a separate FireWire test volume. The iBook then boots that volume with its root mounted read-only. The scripts here cover selected stages of that workflow. They cannot create the initial boot environment.
+The lab uses a G4 booted from its own disk to prepare copies on a separate FireWire test volume. The shell diagnostics require a read-only root. The 1.70 PID 1 trial could write to the spare. The scripts here cover selected stages of that workflow. They cannot create the initial boot environment.
 
 ## G3 test folders
 
@@ -706,13 +706,16 @@ Each run requires status 41, an exact marker line and all four expected library 
 
 ### 1.61 PipeBoth
 
-**Offline tests passed. G4 and G3 pending.** The [builder](s161/stage161.py) requires the installed 1.60 files. After successful G4 preparation, source `/s161/c.sh` and run `s161 c` once. The [wrapper](s161/c.sh) uses the 1.60 AB probe as both controls.
+The [PipeBoth probes](s161/) passed on the physical iBook. Both readers appeared in the same poll. Draining either one left only the other reader. See [1.62 through 1.69](../CHANGELOG.md#pipe-and-initializer-checks-through-169) for the remaining pipe and initializer results. The G3 shell command for these stages is `sNNN c` after sourcing the corresponding `/sNNN/c.sh`.
 
-Each child puts one byte in A and three in B before polling. Expect exactly two distinct readers, in either delivery order. After draining one pipe, expect only the other reader. After both drains the queue must be quiet. Both writers stay open through the last poll.
+### 1.70 PID1Trial
 
-| Probe | Expected marker |
-| --- | --- |
-| B | `S161 AB both A1 B3 left B3 quiet OK` |
-| C | `S161 BA both A1 B3 left A1 quiet OK` |
+**Historical lab trial. The test iBook rebooted.** Read the [hardware result](../CHANGELOG.md#170-pid1trial) and [recovery procedure](s170/RECOVERY.txt) before reviewing the [switch script](s170/stage170p.sh). Arming replaces the active startup program on the lab spare until a manual G4 restore. It requires the earlier lab files and a dedicated, expendable FireWire volume. Keep the working SSD disconnected. Never run this trial on a production volume.
 
-Status 46 means the initial data poll did not return two events. Status 47 indicates a descriptor, filter or tag mismatch. Status 56 means the first drain did not leave exactly one event. Status 55 indicates a failed or nonempty final poll. The [host tests](s161/test_stage161.py) use synthetic inputs. See the [offline record](../CHANGELOG.md#161-pipeboth) for simulation coverage.
+The diagnostic shell is unavailable during the trial. There is no `s170 c` step. The G4 restored the prior supervisor after the recorded run. The [console tests](s170/test_console170p.py) and [switch tests](s170/test_switch170p.py) use a model and temporary files on a development host.
+
+### 1.71 StartupDeps
+
+**Offline tests passed. G4 inventory pending.** Keep the restored spare attached to the G4 and the main SSD unplugged. From the complete 1.71 folder on the internal Desktop run `bash stage171.sh` as a normal user. There is no arm, restore or G3 step. A successful scan ends with `S171 CHECK COMPLETE`. On a stop keep the spare on the G4 and discard partial findings.
+
+The [reader](s171/startup171.py) checks selected reference hashes, the restored supervisor and the absence of 1.70 trial files. It compares direct library candidates on disk, in `/s79` and in `/SaharaCompat07/patched`. A missing override can be normal. Unknown paths and links stay unexamined. The 1.31 subtype model alone cannot show which image dyld selected, whether a child inherited the search path, or which process reported the error. [Host tests](s171/test_startup171.py) cover both successful and rejected inputs.
