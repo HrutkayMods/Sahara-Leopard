@@ -4,11 +4,11 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[1.50 HeapCalls passed on the iBook G3](CHANGELOG.md#150-heapcalls)**
+**[1.60 PipePair passed on the iBook G3](CHANGELOG.md#160-pipepair)**
 
-Two small programs checked memory allocation and copying through Leopard’s compatibility libraries. Both found 16 zeroed bytes. One also copied 12 bytes and verified that the last four stayed zero. Both returned from `free()`, and the diagnostic shell stayed available.
+One event queue tracked two pipes independently. With data in one pipe at a time, the queue identified the right reader and byte count in both test orders. After each read emptied that pipe, the queue reported no events.
 
-The Sahara supervisor still runs as PID 1. These tests used project programs on the read-only spare. Apple’s `launchd` remains unconfirmed as PID 1 after the [1.30 loader error](CHANGELOG.md#130-consolehandoff). **[1.51 QueueCheck](diagnostics/README.md#151-queuecheck) awaits G4 preparation and G3 testing.**
+The Sahara supervisor still runs as PID 1. These tests used project programs on the read-only spare. Apple’s `launchd` remains unconfirmed as PID 1 after the [1.30 loader error](CHANGELOG.md#130-consolehandoff). **[1.61 PipeBoth](diagnostics/README.md#161-pipeboth) awaits G4 preparation and G3 testing.**
 
 ## What runs on the iBook?
 

@@ -2,9 +2,44 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 1.61 PipeBoth
+
+**Offline only.** The [two-reader test](diagnostics/README.md#161-pipeboth) passed 57 host tests and 800 modeled cases. The model covered both event orders, duplicate readers, incorrect tags and unexpected events after draining. A mock volume passed 63 rejection checks and a repeat staging check. G4 preparation and G3 execution are pending.
+
+## 1.60 PipePair
+
+**iBook G3 · Passed.** One kqueue watched both pipe readers. Only one pipe held data at a time. The [AB and BA probes](diagnostics/s160/) identified the active descriptor, its tag and the available byte count in both orders. Each drain left the queue quiet while the writers remained open.
+
+| Run | Observed on the G3 |
+| --- | --- |
+| A and A2 | The 1.59 open control reported 4 bytes, then 1, a quiet queue and EOF at 0. |
+| B | Pipe A had 1 byte, then quiet. Pipe B had 3 bytes, then quiet. |
+| C | Pipe B had 3 bytes, then quiet. Pipe A had 1 byte, then quiet. |
+
+All four runs returned 41 with matching markers and library paths. The read-only root check passed and the PID 2 shell returned under the Sahara supervisor. Apple’s `launchd` was not started.
+
+**Offline.** The [1.60 tests](diagnostics/s160/test_stage160.py) passed 55 host checks. A PowerPC instruction model ran 648 cases with simulated library results. A mock volume passed 60 rejection checks and a repeat staging check.
+
+**G4 preparation.** The builder checks the installed 1.59 files and stages two probes and a wrapper under `/s160`. The hardware findings above come from the G3 console. No separate G4 result is claimed here.
+
 ## 1.51 QueueCheck
 
-**Offline only.** The [queue test](diagnostics/README.md#151-queuecheck) passed 36 host checks and 444 modeled cases with simulated library returns. G4 preparation and G3 execution are pending.
+**iBook G3 · Passed.** A child created and closed a queue. A second child polled an empty queue with a zero timeout and received zero events. Both 1.50 copy controls passed. The [offline tests](diagnostics/s151/) covered 36 host checks and 444 modeled cases.
+
+### Pipe behavior on the iBook G3
+
+The following checks all completed on the read-only root. Both controls and both probes in each run returned 41 with matching markers and library paths. Each run retained the shell.
+
+| Test | Observed result |
+| --- | --- |
+| [1.52 PipeReady](diagnostics/s152/) | The write filter returned 1 then 1 event in level mode and 1 then 0 in one-shot mode. |
+| [1.53 PipeDrain](diagnostics/s153/) | Readiness counts were 0, 1, 0 for a full drain and 0, 1, 1, 0 for split reads. |
+| [1.54 PipeEOF](diagnostics/s154/) | Closing the writer produced EOF on an empty pipe. With data buffered, EOF was already visible before the drain (`early=1`). |
+| [1.55 PipeTail](diagnostics/s155/) | With EOF set, available bytes fell from 4 to 2 to 0 in halves and from 4 to 0 one byte at a time. |
+| [1.56 PipeClose](diagnostics/s156/) | Closing midway left 2 bytes with EOF. Draining before close produced a quiet poll, then EOF at 0. |
+| [1.57 PipeRefill](diagnostics/s157/) | After the first byte was read, the queue went quiet. Refilling exposed 3 bytes. Closing before the second drain showed EOF with 3 bytes left. |
+| [1.58 PipeAppend](diagnostics/s158/) | The count changed from 2 to 1 to 3 as the child read one byte and appended two. Both close timings matched. |
+| [1.59 PipeBurst](diagnostics/s159/) | Two consecutive writes exposed 4 bytes. A read across the write boundary left 1. With the writer closed, EOF accompanied counts of 4, 1 and 0. |
 
 ## 1.50 HeapCalls
 

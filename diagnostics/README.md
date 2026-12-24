@@ -6,7 +6,7 @@ The lab uses a G4 booted from its own disk to prepare copies on a separate FireW
 
 Use a lowercase `s` followed by the stage number for test folders from 0.29 onward. Starting with 0.30, name the G3 shell script `c.sh` in the package, installer, verification checks and test instructions.
 
-From 0.30 onward, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a verified 1.20 test volume, enter `source /s120/c.sh` and wait for the ready message. Run `s120 check` and record the full output and returning prompt. Only after both match the [expected result](#120-childdualretry), run `s120 acc`. It repeats the checks and replaces the shell for that boot. Stop on any mismatch.
+For the earlier checkpoint tests from 0.30 that replace the shell, use `acc` in the argument check, shell prompt and usage instructions. Keep the explicit confirmation and read-only mount checks. On a verified 1.20 test volume, enter `source /s120/c.sh` and wait for the ready message. Run `s120 check` and record the full output and returning prompt. Only after both match the [expected result](#120-childdualretry), run `s120 acc`. It repeats the checks and replaces the shell for that boot. Stop on any mismatch.
 
 Leave existing installations unchanged. For 0.32 use `source /s32/c.sh` followed by `s32 acc`. For 0.31 use `source /s31/c.sh` followed by `s31 acc`. For 0.29 use `source /s29/checks.sh` followed by `s29 accepted`. For 0.28 use `source /Sahara28/checks.sh`.
 
@@ -694,6 +694,25 @@ Run `python3 -B -m unittest discover -s diagnostics -p test_loader_series.py` fr
 
 ### 1.51 QueueCheck
 
-**G4 and G3 pending.** The [builder](s151/stage151.py) checks the installed 1.50 files. The [wrapper](s151/c.sh) brackets two new children with the 1.50 copy control. B opens and closes a fresh queue. C opens another, calls `kevent` with no changes, one output slot and a zero timeout, then expects zero events and a successful close. No event is registered.
+The [queue probes](s151/) passed on the iBook. They check queue creation and an empty poll. [1.52](s152/) adds a write filter. [1.53](s153/) tests read readiness while draining a pipe. [1.54](s154/), [1.55](s155/) and [1.56](s156/) check EOF before and after reads. [1.57](s157/), [1.58](s158/) and [1.59](s159/) exercise refills, appends and consecutive writes. See the [G3 observations](../CHANGELOG.md#pipe-behavior-on-the-ibook-g3).
 
-Expect `S151 queue OK` and `S151 empty poll OK`, with status 41 and matching markers and paths for all four runs. Status 42 indicates an empty import slot, 43 an unexpected queue descriptor, 44 a poll error, 45 an unexpected event and 46 a close error. A failed B skips C. The [offline tests](s151/test_stage151.py) do not establish native behavior or event delivery.
+### 1.60 PipePair
+
+The [1.60 builder](s160/stage160.py) verifies the earlier diagnostics and creates only the new test folder on the lab spare. Keep the working SSD disconnected. From 1.56 onward, confirm the spare in Disk Utility before answering `y` on the G4. Answer `n` or press Return to cancel. Wait for the matching G4 READY message without errors before ejecting the spare for the G3.
+
+On the prepared G3, source `/s160/c.sh` and run `s160 c` once. The longer `s160 check` also works. These pipe tests retain the shell and have no `acc` step. The [wrapper](s160/c.sh) verifies the PID 2 shell under PID 1 and the read-only HFS root with devfs. A and A2 repeat the 1.59 open control. B and C register both readers, then fill and drain one pipe at a time in opposite orders. [Both orders passed](../CHANGELOG.md#160-pipepair).
+
+Each run requires status 41, an exact marker line and all four expected library paths. A failed first control stops the test. If B fails, the wrapper skips C and repeats the control. Record the final output and stop on any mismatch.
+
+### 1.61 PipeBoth
+
+**Offline tests passed. G4 and G3 pending.** The [builder](s161/stage161.py) requires the installed 1.60 files. After successful G4 preparation, source `/s161/c.sh` and run `s161 c` once. The [wrapper](s161/c.sh) uses the 1.60 AB probe as both controls.
+
+Each child puts one byte in A and three in B before polling. Expect exactly two distinct readers, in either delivery order. After draining one pipe, expect only the other reader. After both drains the queue must be quiet. Both writers stay open through the last poll.
+
+| Probe | Expected marker |
+| --- | --- |
+| B | `S161 AB both A1 B3 left B3 quiet OK` |
+| C | `S161 BA both A1 B3 left A1 quiet OK` |
+
+Status 46 means the initial data poll did not return two events. Status 47 indicates a descriptor, filter or tag mismatch. Status 56 means the first drain did not leave exactly one event. Status 55 indicates a failed or nonempty final poll. The [host tests](s161/test_stage161.py) use synthetic inputs. See the [offline record](../CHANGELOG.md#161-pipeboth) for simulation coverage.
