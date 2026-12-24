@@ -2,6 +2,39 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 1.50 HeapCalls
+
+**iBook G3 · Passed.** The shell ran as PID 2 under the Sahara supervisor with a read-only root. Both 1.49 length controls passed. The first child confirmed that `calloc(4, 4)` supplied 16 zero bytes. The second verified the destination pointer returned by `memcpy`, the 12 copied bytes and the four untouched zeros. Each child printed its marker after `free` returned. All four runs returned 41 with the expected markers and library paths. The prompt returned.
+
+**Offline.** The [1.50 tests](diagnostics/s150/test_stage150.py) passed all 36 checks. An instruction model covered 477 cases with simulated library results. This small aligned copy does not establish general allocator behavior or whether memory was reclaimed.
+
+## 1.48–1.49 Import slots and calls
+
+**iBook G3.** In 1.48 the six-slot and 212-slot programs reported every pointer nonzero. Both controls and both tests matched. In 1.49 a child obtained the same PID above 2 twice and a second child measured the expected 20 bytes with `strlen`. The 212-slot control passed before and after. Each run returned 41 with matching paths and marker. Both checks retained the shell.
+
+The project programs requested all tested pointers at load time. These results leave deferred binding and other imported functions untested.
+
+## 1.46–1.47 G4 static checks
+
+The first 1.46 reader stopped because Leopard’s Python lacked `tuple.index`. The [1.46A fix](diagnostics/s146/startup146.py) uses a provider lookup table. The G4 matched 212 executable and 84 library imports by name. In 1.47 all seven library identity and minimum version checks matched. The original executable had 206 lazy pairs and six non-lazy pointers. These were file inspections only.
+
+## 1.42–1.45 G3 loader tests
+
+| Check | Observed on the iBook G3 |
+| --- | --- |
+| 1.42 G3Pair | The subtype 0 marker returned 41 before and after subtype 10 produced `incompatible cpu-subtype` and status 133. |
+| 1.43 LibraryPath | Without the compatibility path, the same subtype 0 program stopped at the system libSystem with no matching architecture. Restoring the path restored the marker. |
+| 1.44 LoaderMatrix | Subtype 10 produced the CPU subtype diagnostic with either path setting. Subtype 0 reproduced both 1.43 outcomes. The final control passed. |
+| 1.45 LaunchLibraries | The three-library marker stopped at the system libbsm with status 133. Adding the existing 0.79 library directory to the child’s search path yielded the marker and status 41. Both controls passed. |
+
+These are shell statuses from project programs. The two loader messages distinguish failures that both returned 133. They do not identify the rejected image in the [1.30 PID 1 trial](#130-consolehandoff).
+
+**G4 preparation.** The available 1.44 report stopped at the mount check. The later G3 console confirmed the matrix run. No successful G4 staging result is inferred from a G3 photo.
+
+## 1.41 SubtypePair
+
+**G4 hardware.** Both project markers printed the expected text and returned 41 without a loader diagnostic. The files differed only in the CPU subtype byte. The G3 comparison used a different library environment.
+
 ## 1.40 ConsoleCompare
 
 **iBook G3.** The restored spare returned to the Sahara console. The shell reported PID 2 under PID 1. The mount check returned zero and showed a read-only HFS root and devfs. Both child commands inherited the console’s existing compatibility library path.

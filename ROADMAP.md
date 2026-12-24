@@ -6,7 +6,7 @@
 
 The [1.40 comparison](CHANGELOG.md#140-consolecompare) reproduced the [1.30 loader message](CHANGELOG.md#130-consolehandoff) in a child process. The shell returned on the restored spare. Keep the working drive separate.
 
-Compare two project-owned marker programs that differ only in the declared CPU subtype. Validate both on the G4 first. Track loader acceptance, entry into Apple code, launchctl startup and an interactive prompt separately.
+The [1.50 G3 checks](CHANGELOG.md#150-heapcalls) confirmed zero-filled allocation, a small copy and return from free. Next, check whether a child can open an event queue, poll it with a zero timeout and close it. Track event delivery, entry into Apple code, launchctl startup and a prompt separately.
 
 ## From the console to a desktop
 

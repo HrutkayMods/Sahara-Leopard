@@ -646,3 +646,31 @@ The first marker confirms Sahara was PID 1. The second precedes the request for 
 The [cumulative reader](startup140.py) includes the checks developed in 1.31–1.39. The [wrapper](stage140.sh) saves a report on the G4. It requires the restored FireWire lab spare and reads its files without running them. The [tests](test_startup140.py) use synthetic inputs for the inventory and PowerPC path models.
 
 On the G3, the existing supervisor remained at PID 1. After checking the shell identity and read-only root, the tester ran a new Bash process with its built-in echo, then the external echo executable. The [results](../CHANGELOG.md#140-consolecompare) record each marker and shell status separately. This comparison involved no checkpoint replacement or boot-file switch.
+
+### 1.41 SubtypePair
+
+**G4 verified.** Both markers returned 41 without diagnostics. The [builder](pair141.py) constructs two original thin PPC32 marker programs, one for subtype 0 and one for 10. Both request dyld and libSystem. The builder verifies that only the low byte of the subtype field differs. It runs them individually in a temporary directory at the same path with a minimal environment, then removes them. It never modifies a system executable.
+
+The [wrapper](stage141.sh) runs on the internal Leopard G4 Desktop as an ordinary user with the test drives disconnected. Each program must print `S141 marker`, return 41 and produce no diagnostic. Stop on any mismatch. The [offline tests](test_pair141.py) check structure, simulate marker output and exercise cleanup. They cannot establish that the native loader accepts either image.
+
+### 1.42–1.45 Loader comparisons
+
+Each version directory contains the G4 staging source, its tests and the matching G3 `c.sh`. Keep these files together. The scripts depend on the restored FireWire lab spare, existing local libraries and earlier diagnostics. Use the spare alone with the working SSD disconnected. Stop if the device, file or mount checks disagree. Never substitute a different volume.
+
+- [1.42](s142/) repeats the G4 subtype pair on the G3, with the subtype 0 marker as the opening and closing control.
+- [1.43](s143/) changes the library path for one child. [1.44](s144/) tests both subtypes under both path settings.
+- [1.45](s145/) requests the same three direct libraries as the local Apple executable. The successful child used the existing 0.79 libbsm and compatibility libraries. See the [hardware log](../CHANGELOG.md#142145-g3-loader-tests) for the two distinct loader diagnostics.
+
+### 1.46A–1.47 Static checks
+
+The corrected [name reader](s146/) and [binding reader](s147/) inspect local files on the G4. The second checks reference types and provider versions. Counts of pointers and relocations can overlap. Neither reader starts Apple code from the spare.
+
+### 1.48–1.49 Import slots and calls
+
+[1.48](s148/) builds two standalone project markers from the local list of imported names and providers. One checks six slots and one checks all 212 as non-lazy pointers. [1.49](s149/) repeats the full check before calling `getpid` or `strlen`. Status 41 alone is insufficient. The wrapper also checks each marker and the four expected library load lines.
+
+### 1.50 HeapCalls
+
+The [builder](s150/stage150.py) verifies the 1.49 controls before adding only the new test directory. The [wrapper](s150/c.sh) runs the 1.49 length control, a zero-fill check, a copy check and the length control again. The [G3 run](../CHANGELOG.md#150-heapcalls) passed. These children do not replace the supervisor or start services.
+
+Run `python3 -B -m unittest discover -s diagnostics -p test_loader_series.py` from the repository root for the offline suites from 1.42 onward. The tests use synthetic files and stand-ins. The builders require local inputs that are excluded from the repository.
