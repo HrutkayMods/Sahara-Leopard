@@ -1,0 +1,17 @@
+"""Include self-contained G4/G3 diagnostics in offline discovery."""
+from pathlib import Path
+import sys
+import unittest
+
+
+def load_tests(loader, tests, pattern):
+    root = Path(__file__).resolve().parent
+    for number in range(142, 152):
+        folder = root / ("s%d" % number)
+        paths = sys.path[:]
+        try:
+            suite = unittest.TestLoader().discover(str(folder), "test*.py")
+            tests.addTests(suite)
+        finally:
+            sys.path[:] = paths
+    return tests

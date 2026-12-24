@@ -4,11 +4,11 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[1.40 ConsoleCompare on the iBook G3](CHANGELOG.md#140-consolecompare) — the CPU subtype error also occurs outside PID 1**
+**[1.50 HeapCalls passed on the iBook G3](CHANGELOG.md#150-heapcalls)**
 
-With the Sahara supervisor at PID 1 and the root mounted read-only, a Bash child printed its marker and returned zero. Running the external `/bin/echo` produced `dyld: incompatible cpu-subtype` and shell status 133. The diagnostic prompt returned.
+Two small programs checked memory allocation and copying through Leopard’s compatibility libraries. Both found 16 zeroed bytes. One also copied 12 bytes and verified that the last four stayed zero. Both returned from `free()`, and the diagnostic shell stayed available.
 
-The two programs use different libraries, so this comparison cannot isolate the cause of the [1.30 handoff failure](CHANGELOG.md#130-consolehandoff). Apple’s `launchd` remains unconfirmed as PID 1 on this setup. **[1.41 SubtypePair](diagnostics/README.md#141-subtypepair) awaits G4 testing.**
+The Sahara supervisor still runs as PID 1. These tests used project programs on the read-only spare. Apple’s `launchd` remains unconfirmed as PID 1 after the [1.30 loader error](CHANGELOG.md#130-consolehandoff). **[1.51 QueueCheck](diagnostics/README.md#151-queuecheck) awaits G4 preparation and G3 testing.**
 
 ## What runs on the iBook?
 

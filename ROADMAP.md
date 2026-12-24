@@ -6,7 +6,7 @@
 
 The [1.40 comparison](CHANGELOG.md#140-consolecompare) reproduced the [1.30 loader message](CHANGELOG.md#130-consolehandoff) in a child process. The shell returned on the restored spare. Keep the working drive separate.
 
-Validate [1.41 SubtypePair](diagnostics/README.md#141-subtypepair) on the G4 before considering a G3 comparison. Track loader acceptance, entry into Apple code, launchctl startup and an interactive prompt separately.
+The [1.50 G3 checks](CHANGELOG.md#150-heapcalls) confirmed zero-filled allocation, a small copy and return from free. Test [1.51 QueueCheck](diagnostics/README.md#151-queuecheck) on the spare. Track event delivery, entry into Apple code, launchctl startup and a prompt separately.
 
 ## From the console to a desktop
 
