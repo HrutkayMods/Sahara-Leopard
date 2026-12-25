@@ -1,0 +1,1156 @@
+"""Sahara Leopard 1.91 PlistRoundTrip. In-memory property list tests using the private 1.89 ICU. Python 2.5+."""
+import sys
+if __name__ == "__main__":
+    # -E -S already omits environment and site packages. Exclude the script directory.
+    if sys.path and sys.path[0] == sys.argv[0].rsplit("/",1)[0]:
+        del sys.path[0]
+import struct, errno, os, re, stat, hashlib, subprocess
+
+ROOT = "/Volumes/SorbetG3-Test"
+ACTIVE = "launchd"
+ORIGINAL = "launchd.original"
+SAVE = ".sahara-079A-supervisor"
+TEMP = ".sahara-079A-candidate"
+SUP = "4459718d356c8d02e2b666402a6780f7c9ceb714e1fc9aef374e3366556362d9"
+APPLE = "7f1d3d5d5b6e2a7de47375f5b732ab08098e6637d0e826fd7460ab0128964889"
+MARKERS = (
+    ("s79/c.sh","5492144d3830a31152e5bbaa20fe6ccaad1f0e745efe790a03fb13bc86bab67e"),
+    ("s79/launchd-checkpoint","d4681dcb266d959dc733c581f96e0e8b5aef485910972db91ea689a38d338081"),
+    ("s79/libbsm.dylib","cd92a12fa11045a53f23da1592468cb69f1b19d0a3ba27d589f79fa64df9859c"),
+    ("usr/lib/libbsm.dylib","e7bc61f47d85b796188743f25f97eff3893299f0205c8cb6098b481898376bee"))
+class Stop(Exception):
+    pass
+
+def need(ok, message):
+    if not ok:
+        raise Stop(message)
+
+def say(s):
+    sys.stdout.write(s+"\n")
+    sys.stdout.flush()
+
+def output(args):
+    p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         env={"LC_ALL":"C","PATH":"/usr/bin:/bin:/usr/sbin:/sbin"})
+    data, error = p.communicate()
+    need(p.returncode==0,"Could not inspect the mounted disk.")
+    return data.decode("ascii","replace")
+
+def identify(table, volumes):
+    matches = [s for s in table.splitlines() if " on "+ROOT+" " in s]
+    need(len(matches)==1,"Expected the spare at "+ROOT+". Check the G4 mount list. Do not rename a disk.")
+    need(not [v for v in volumes if v.lower().startswith("sorbetg3-test ")],
+         "Another similarly named volume is present.")
+    m = re.match(r"^/dev/((disk[0-9]+)(?:s[0-9]+)+) on "+re.escape(ROOT)+r" \(([^()]*)\)$",matches[0])
+    need(m,"Expected a disk partition at the test mount.")
+    flags = [x.strip() for x in m.group(3).split(",")]
+    need(flags[0]=="hfs" and "local" in flags,
+         "Expected a local HFS+ test volume on the G4.")
+    roots = [s for s in table.splitlines() if " on / (" in s]
+    need(len(roots)==1,"Cannot identify G4 startup disk.")
+    boot = re.match(r"^/dev/(disk[0-9]+)(?:s[0-9]+)* on / \(",roots[0])
+    need(boot and boot.group(1)!=m.group(2),"Test volume must be on a separate disk.")
+    return str(m.group(1))
+
+def external(info):
+    bus = re.search(r"(?im)^\s*(?:Protocol|Bus Protocol|Connection Bus|Interface Type)\s*:\s*(FireWire|FireWire 400|FireWire 800|USB)\s*$",info)
+    need(bus and not re.search(r"(?im)^\s*(?:Internal\s*:\s*Yes|Device Location\s*:\s*Internal)\s*$",info),
+         "Could not confirm an external FireWire or USB disk. Check diskutil info on the G4.")
+    return str(bus.group(1))
+
+def target():
+    dev = identify(output(["/sbin/mount"]), os.listdir("/Volumes"))
+    info = output(["/usr/sbin/diskutil","info","/dev/"+dev])
+    bus = external(info)
+    need(bus.startswith("FireWire"),"Use the restored FireWire spare after 1.70.")
+    root = os.lstat(ROOT)
+    sb = os.lstat(ROOT+"/sbin")
+    need(os.path.realpath(ROOT+"/sbin")==ROOT+"/sbin" and stat.S_ISDIR(root.st_mode)
+         and stat.S_ISDIR(sb.st_mode) and sb.st_dev==root.st_dev and
+         root.st_dev!=os.stat("/").st_dev and root.st_dev!=os.stat("/Volumes").st_dev,
+         "Refusing linked or unexpected volume layout.")
+    return (dev,bus,root.st_dev,sb.st_ino)
+
+def executable(name):
+    mode = stat.S_IMODE(os.lstat(name).st_mode)
+    need((mode & int("111",8)) and not (mode & int("7022",8)),
+         "Unexpected executable permissions: "+name)
+
+DYLD = '481b3da238f88aa1cabdfc8484d892501609f16fe289f1c1491b08090dd7e51a'
+def inspect_file(rel, device):
+    # Never walk through a link, including /var on the clone.
+    path = ROOT
+    parts = rel.split("/")
+    for i,part in enumerate(parts):
+        path = os.path.join(path,part)
+        try:
+            st = os.lstat(path)
+        except OSError:
+            if sys.exc_info()[1].errno==errno.ENOENT:
+                return None,"missing"
+            return None,"unavailable"
+        if st.st_dev!=device or stat.S_ISLNK(st.st_mode):
+            return None,"skipped link or different device"
+        if i<len(parts)-1 and not stat.S_ISDIR(st.st_mode):
+            return None,"unexpected directory layout"
+    if not stat.S_ISREG(st.st_mode):
+        return None,"not a regular file"
+    return st,"regular"
+
+MATH = "/usr/lib/system/libmathCommon.A.dylib"
+SYSTEM = "/usr/lib/libSystem.B.dylib"
+GCC = "/usr/lib/libgcc_s.1.dylib"
+BSM = "/usr/lib/libbsm.dylib"
+LOADER = "/usr/lib/dyld"
+KNOWN = (LOADER,BSM,GCC,SYSTEM,MATH)
+
+def header(data,kind,details=False):
+    # Read the sole PPC32 slice from a thin or universal Mach-O.
+    need(len(data)>=28,"short header")
+    magic = struct.unpack(">I",data[:4])[0]
+    base,size,outer = 0,len(data),None
+    if magic in (0xcafebabe,0xbebafeca):
+        order = {0xcafebabe:">",0xbebafeca:"<"}[magic]
+        n = struct.unpack(order+"I",data[4:8])[0]
+        need(1<=n<=128 and 8+20*n<=len(data),"bad architecture count")
+        spans = []
+        for i in range(n):
+            off = 8+20*i
+            cpu,sub,start,count,align = struct.unpack(order+"5I",data[off:off+20])
+            need(align<=30 and not start%(1<<align) and start>=8+20*n and
+                 count>=28 and start+count<=len(data),"invalid architecture range")
+            spans.append((start,start+count))
+            if cpu==18:
+                need(outer is None,"multiple PPC32 slices")
+                base,size,outer = start,count,sub
+        spans.sort()
+        for i in range(1,n):
+            need(spans[i-1][1]<=spans[i][0],"overlapping architecture ranges")
+        need(outer is not None,"no PPC32 slice")
+    magic,cpu,sub,typ,n,total,flags = struct.unpack(">7I",data[base:base+28])
+    need(magic==0xfeedface and cpu==18 and typ==kind,"unexpected PPC32 file type")
+    need(outer is None or outer==sub,"PPC32 header mismatch")
+    need(0<n<=4096 and n*8<=total<=size-28,"invalid load command table")
+    pos = base+28
+    end = pos+total
+    requests = []
+    paths = []
+    for i in range(n):
+        need(pos+8<=end,"short load command")
+        cmd,length = struct.unpack(">2I",data[pos:pos+8])
+        need(length>=8 and length%4==0 and pos+length<=end,"invalid load command")
+        if cmd in (0xe,0xc,0x80000018,0x8000001f,0x80000023,0x20):
+            minimum = 24
+            if cmd==0xe:
+                minimum = 12
+            need(length>=minimum,"short dependency record")
+            off = struct.unpack(">I",data[pos+8:pos+12])[0]
+            need(minimum<=off<length,"invalid dependency offset")
+            term = data.find("\x00".encode("ascii"),pos+off,pos+length)
+            need(term>pos+off,"invalid dependency name")
+            raw = data[pos+off:term]
+            requests.append((cmd,raw))
+            known = [p for p in KNOWN if p.encode("ascii")==raw]
+            paths.append((known or ["other"])[0])
+        pos += length
+    need(pos==end,"unexpected load command length")
+    if details:
+        return sub,paths,data[base:base+size],requests
+    return sub,paths
+
+def stamp(st):
+    return st.st_dev, st.st_ino, st.st_size, st.st_mode, st.st_mtime, st.st_ctime
+
+def open_input(rel, dev, limit):
+    st, why = inspect_file(rel, dev)
+    need(st is not None, rel+" "+why)
+    path = ROOT+"/"+rel
+    need(0 < st.st_size <= limit and os.path.realpath(path)==path,
+         "Unexpected size or path for "+rel)
+    fd = os.open(path, os.O_RDONLY | getattr(os,"O_NOFOLLOW",0) | getattr(os,"O_NONBLOCK",0))
+    f = os.fdopen(fd,"rb")
+    if stamp(os.fstat(fd))!=stamp(st):
+        f.close()
+        raise Stop("File changed before read: "+rel)
+    return f,st
+
+def stable(f,rel,st):
+    need(stamp(os.fstat(f.fileno()))==stamp(st) and
+         stamp(os.lstat(ROOT+"/"+rel))==stamp(st),"File changed during read: "+rel)
+
+def checked(rel,dev,digest):
+    f,st=open_input(rel,dev,67108864)
+    try:
+        data=f.read(st.st_size+1)
+        stable(f,rel,st)
+    finally:
+        f.close()
+    need(len(data)==st.st_size and hashlib.sha256(data).hexdigest()==digest,
+         "Reference mismatch: "+rel)
+    return data,st
+
+def absent(rel):
+    try:
+        os.lstat(ROOT+"/"+rel)
+    except OSError:
+        if sys.exc_info()[1].errno==errno.ENOENT:
+            return
+        raise
+    raise Stop("Unexpected "+rel+". Check that this is the restored spare.")
+
+SUPPORT=(
+    ('SaharaMount24/mount', '077c570ebd48bb62f8470d71155f9ce3d3204764d4c9501e66a8dd703e2226a3'),
+    ('SaharaMount24/libutil.dylib', 'c83d8ecc53460111e120e95becf68a48bb52f4b3fc6ec6fdb29293de418bed0b'),
+    ('SaharaCompat07/patched/libSystem.B.dylib', 'f54137696b352b5b436708a692e9aaedf8a2cc0119fcd757bd1e85a0f497fb07'),
+    ('SaharaCompat07/patched/libgcc_s.1.dylib', '6c41d7a914094e06386f6d0ddd2708a4186e542fd8f20525ec425003519541fb'),
+    ('SaharaCompat07/patched/libmathCommon.A.dylib', '849d9ed51e4a7cbe563c32b0d94ae3d80a8d5e50f4946161b6700725a92ae798'),
+    ('SaharaCompat07/patched/libiconv.2.dylib', '2ee09343e7f77fc7175b022537e597d4ada7584feab1cfd8127b7d74474a6eea'),
+    ('SaharaCompat07/patched/libncurses.5.4.dylib', '09f9242d22933ccd58cbccef0878c7c1d54d401afd407ba60e6c8703d429484d'),
+)
+
+PRIOR169=(
+    ("s169/late","5e62352abe058409a8f61b7dfd8664c15e4ce7c26d6ad017145f54285bda1a0c"),
+    ("s169/early","bc4647b24986cbcc2b95f64df6a8e6b01048573fd68dd58458d9eeb3f07d3545"),
+    ("s169/c.sh","8e475641a1f089a4ecb03673dae20aa6184fe0df4fda286d08eeda48aea2e757"))
+BASH140='b88ce3a563049c8c0fee69c42fcca86e81fe5ec811a5a160cd4eec4afb5803bd'
+def digest(blob):
+    return hashlib.sha256(blob).hexdigest()
+
+
+ABSENT=("sbin/"+SAVE,"sbin/"+TEMP,"s126","sbin/Sahara-130-saved-supervisor",
+        "sbin/Sahara-130-staging","sbin/Sahara-170-saved-supervisor",
+        "sbin/Sahara-170-staging","sbin/launchd.s170")
+PINS=(("sbin/"+ACTIVE,SUP),("sbin/"+ORIGINAL,APPLE),("usr/lib/dyld",DYLD),
+      ("bin/bash",BASH140))+MARKERS[:3]+SUPPORT+PRIOR169
+PINS+=(("bin/launchctl","9993084f804dc9d30344040f738d8909c83d6cfd8b3924f6d70b2aba86efcb34"),("bin/sh","849e10d0502bc9a71670933ce21c221ab1b1531ae5448f68d2ae7afa0d5dae3d"))
+PINS+=(("s178/c.sh","9a6c3fbafce5cc76cde2204652355ee37e2977ef5342843ad41de1b59e2dadc3"),)
+
+CTL=(
+    '/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit',
+    '/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation',
+    '/usr/lib/libedit.2.dylib',
+    '/System/Library/Frameworks/Security.framework/Versions/A/Security',
+    '/usr/lib/libgcc_s.1.dylib',
+    '/usr/lib/libSystem.B.dylib',
+)
+LIBS=(
+    ('/usr/lib/libbsm.dylib', 's79/libbsm.dylib', 0, 'cd92a12fa11045a53f23da1592468cb69f1b19d0a3ba27d589f79fa64df9859c'),
+    ('/usr/lib/libgcc_s.1.dylib', 'SaharaCompat07/patched/libgcc_s.1.dylib', 0, '6c41d7a914094e06386f6d0ddd2708a4186e542fd8f20525ec425003519541fb'),
+    ('/usr/lib/libSystem.B.dylib', 'SaharaCompat07/patched/libSystem.B.dylib', 0, 'f54137696b352b5b436708a692e9aaedf8a2cc0119fcd757bd1e85a0f497fb07'),
+    ('/usr/lib/system/libmathCommon.A.dylib', 'SaharaCompat07/patched/libmathCommon.A.dylib', 0, '849d9ed51e4a7cbe563c32b0d94ae3d80a8d5e50f4946161b6700725a92ae798'),
+    ('/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit', 'System/Library/Frameworks/IOKit.framework/Versions/A/IOKit', 10, 'bee04d8d0d1f00ef185af842f057d3be8fabe723d02a69d70f2d3dab1a684ad1'),
+    ('/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation', 'System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation', 10, 'c6dcce9dc176692855e690488bada4a9d36e2c555fd61e52922298af27eb8ebe'),
+    ('/usr/lib/libedit.2.dylib', 'usr/lib/libedit.2.dylib', 10, 'c1d497a288e3b7002c7aeb4e72ceb5f6e5de044f9d737e852066eb0039880a35'),
+    ('/System/Library/Frameworks/Security.framework/Versions/A/Security', 'System/Library/Frameworks/Security.framework/Versions/A/Security', 10, 'b057a30e1ae2647116ae78587cbdc8020a1dca97a41c19281e5cff93c708aca2'),
+    ('/usr/lib/libz.1.dylib', 'usr/lib/libz.1.2.3.dylib', 10, 'ff17d0137c03dd7141bff98475d8788710b952ccc9fc8ece94a3e0ddb5ee5180'),
+    ('/usr/lib/libicucore.A.dylib', 'usr/lib/libicucore.A.dylib', 10, '7201f6e922a3855f5ff8c4d2302007211510254d962932db684fc3ec172059f0'),
+    ('/usr/lib/libobjc.A.dylib', 'usr/lib/libobjc.A.dylib', 10, '63b6886d98634090ddd17cab17693ad75c82957d96a13004adb06c890e6a00fb'),
+    ('/usr/lib/libauto.dylib', 'usr/lib/libauto.dylib', 0, '07b23b40e81d5e5509f11f374cc43d685cfd69944d1928d9936b36d132a12ec4'),
+    ('/usr/lib/libncurses.5.4.dylib', 'SaharaCompat07/patched/libncurses.5.4.dylib', 0, '09f9242d22933ccd58cbccef0878c7c1d54d401afd407ba60e6c8703d429484d'),
+    ('/usr/lib/libstdc++.6.dylib', 'usr/lib/libstdc++.6.0.4.dylib', 10, '227032a31d558ee7675af925758f8ca4da94b8c4646d4c94f697aca7cb22a9a4'),
+    ('/usr/lib/libiconv.2.dylib', 'SaharaCompat07/patched/libiconv.2.dylib', 0, '2ee09343e7f77fc7175b022537e597d4ada7584feab1cfd8127b7d74474a6eea'),
+)
+ZLIB="usr/lib/libz.1.dylib"
+CXX="usr/lib/libstdc++.6.dylib"
+ALIASES={ZLIB:"libz.1.",CXX:"libstdc++.6."}
+KIND={12:"regular",0x80000018:"weak",0x8000001f:"re-export",
+      0x80000023:"upward",0x20:"lazy"}
+def read_alias(rel,dev,links):
+    # Inspect the link itself. Never dereference the link with open().
+    need(rel in ALIASES,"Unknown alias.")
+    for part in ("usr","usr/lib"):
+        st=os.lstat(ROOT+"/"+part)
+        need(st.st_dev==dev and stat.S_ISDIR(st.st_mode),"Unexpected usr/lib layout.")
+    path=ROOT+"/"+rel
+    st=os.lstat(path)
+    if st.st_dev!=dev or not stat.S_ISLNK(st.st_mode):
+        need(rel not in links,"Library alias changed.")
+        return None
+    raw=os.readlink(path)
+    record=(stamp(st),raw)
+    need(stamp(os.lstat(path))==stamp(st) and links.get(rel,record)==record,
+         "Library alias changed.")
+    links[rel]=record
+    # Accept one versioned leaf in the same family. Absolute names are
+    # interpreted under the *spare*. No nested aliases or parent steps.
+    if raw.startswith("/usr/lib/"):
+        raw=raw[len("/usr/lib/"):]
+    elif raw.startswith("./"):
+        raw=raw[2:]
+    if not re.match("^"+re.escape(ALIASES[rel])+r"[0-9]{1,4}(?:\.[0-9]{1,4}){0,3}\.dylib\Z",raw):
+        return None
+    return "usr/lib/"+raw
+
+PINS+=(("s179/c.sh","bf59e2b313245c16580b824f5775692e7a5462f566658de5a172d68d04876cf7"),)
+PINS+=tuple((rel,h) for path,rel,sub,h in LIBS if rel.startswith(("System/","usr/lib/")))
+
+def check_paths(dev):
+    links={}
+    for path,rel,sub,h in LIBS:
+        if path[1:] in ALIASES:
+            need(read_alias(path[1:],dev,links)==rel,"Unexpected library alias.")
+        for prefix in ("s79/","SaharaCompat07/patched/"):
+            name=prefix+path.split("/")[-1]
+            if name!=rel:
+                absent(name)
+    return links
+
+def guard():
+    key=target()
+    dev=key[2]
+    for rel in ABSENT:
+        absent(rel)
+    seen=[check_paths(dev)]
+    for rel,h in PINS:
+        data,st=checked(rel,dev,h)
+        if rel=="sbin/"+ACTIVE:
+            need(st.st_nlink==1,"Unexpected supervisor link count.")
+        if rel in ("sbin/"+ACTIVE,"sbin/"+ORIGINAL,"bin/bash","bin/sh","bin/launchctl","SaharaMount24/mount"):
+            executable(ROOT+"/"+rel)
+        seen.append(stamp(st))
+    need(target()==key,"Spare changed during verification.")
+    return key,seen
+
+def preflight():
+    before=guard()
+    dev=before[0][2]
+    for rel,sub in (("bin/bash",0),("bin/sh",10),("bin/launchctl",10)):
+        data,st=checked(rel,dev,dict(PINS)[rel])
+        need(header(data,2)[0]==sub,"Changed program header.")
+        if rel=="bin/launchctl":
+            versions=metadata(data)
+            for name,values in zip(CTL,versions):
+                say("  %s current=%d compatibility=%d"%(name,values[1],values[2]))
+        say("/%s PPC32 subtype %d, hash verified."%(rel,sub))
+    need(target()==before[0],"Spare changed during preflight.")
+    return before,versions
+
+PAGE=4096
+ENTRY=1536
+MESSAGE=1600
+MARK="S180 marker\n".encode("ascii")
+ZERO="\0".encode("ascii")
+
+
+def words(*values):
+    return struct.pack(">%dI"%len(values),*values)
+
+def field(name):
+    return name.encode("ascii").ljust(16,ZERO)
+
+def segment(name,vm,offset,size,prot,sections):
+    return (words(1,56+len(sections))+field(name)+
+            words(vm,max(PAGE,size),offset,size,prot,prot,len(sections)//68,0)+sections)
+
+def section(name,off,size,flags):
+    return field(name)+field("__TEXT")+words(PAGE+off,size,off,2,0,0,flags,0,0)
+
+def request(cmd,name,values=None):
+    raw=name.encode("ascii")+ZERO
+    raw=raw.ljust((len(raw)+3)&~3,ZERO)
+    if cmd==14:
+        return words(cmd,12+len(raw),12)+raw
+    return words(cmd,24+len(raw),24)+words(*values)+raw
+
+def marker():
+    # Same write and exit sequence as the project's console model.
+    # write(1, marker, length), then exit(41). No parameters are read.
+    return words(0x38600001,0x38800000+PAGE+MESSAGE,0x38a00000+len(MARK),
+                 0x38000004,0x44000002,0x60000000,
+                 0x38600029,0x38000001,0x44000002,0x60000000)
+
+PROBES=(("base",()),("io",(0,)),("cf",(1,)),("edit",(2,)),("security",(3,)),("all",(0,1,2,3)))
+
+def metadata(blob):
+    sub,paths,thin,requests=header(blob,2,True)
+    need(sub==10 and [raw for cmd,raw in requests if cmd==14]==[LOADER.encode("ascii")],
+         "Unexpected launchctl loader.")
+    need([(cmd,raw) for cmd,raw in requests if cmd!=14]==[(12,p.encode("ascii")) for p in CTL],
+         "Unexpected launchctl library list.")
+    values=[]
+    pos=28
+    for i in range(struct.unpack(">I",thin[16:20])[0]):
+        cmd,n=struct.unpack(">II",thin[pos:pos+8])
+        if cmd==12:
+            values.append(struct.unpack(">III",thin[pos+12:pos+24]))
+        pos+=n
+    need(len(values)==6,"Incomplete library metadata.")
+    return tuple(values)
+
+def build(indices,versions):
+    need(indices in [v for k,v in PROBES] and len(versions)==6,"Unknown probe.")
+    order=indices+(4,5)
+    sub=0
+    code=marker()
+    sections=section("__text",ENTRY,len(code),0x80000400)+section("__const",MESSAGE,len(MARK),0)
+    empty=ZERO[:0]
+    commands=[segment("__PAGEZERO",0,0,0,0,empty),
+              segment("__TEXT",PAGE,0,PAGE,5,sections),
+              segment("__DATA",2*PAGE,PAGE,PAGE,3,empty),
+              segment("__LINKEDIT",3*PAGE,2*PAGE,PAGE,1,empty),
+              words(2,24,2*PAGE,0,2*PAGE,4),
+              words(11,80,*([0]*18)),
+              request(14,LOADER)]+[request(12,CTL[i],versions[i]) for i in order]+[
+              words(5,176,1,40,PAGE+ENTRY,*([0]*39))]
+    table=empty.join(commands)
+    header=words(0xfeedface,18,sub,2,len(commands),len(table),0x85)
+    need(len(header+table)<=ENTRY and ENTRY+len(code)<=MESSAGE,"Image layout error.")
+    body=(header+table).ljust(ENTRY,ZERO)+code
+    return (body.ljust(MESSAGE,ZERO)+MARK).ljust(3*PAGE,ZERO)
+
+PINS+=(("s180/c.sh","e05ba982f59943a01554f939b245ecb69a0eb1b5f6e264149c066bef40e8cbe9"),)
+PINS+=(("s181/c.sh","422b9e0e8a30940732dfcc5145250bb777bd9d54847fd23000846f2aa06a6039"),)
+PINS+=(("s182/c.sh","8868eee056f8d356a1bf2a9f0687a775ee9ef8a86882d9dbe1b820d817386475"),)
+PINS+=(("s183/c.sh","936ef2d273fc44a0997e3a1803a623e31797323a96f206eb88face5d81c8683e"),)
+PINS+=(("s184/c.sh","74ab21f395bad2868f60b431741fb4e2f33e00600bd18a33b77ad01f9b22a080"),)
+PINS+=(("s185/c.sh","34f756bfcab885b3af7be623a8eb978247b6f3f169a71deaed057e7f8885f188"),)
+PINS+=(("s186/c.sh","5332ea279ff42921c995eae4fce7b8240c1a167bd17e3940b224c0dc537cc00d"),)
+PINS+=(("s189/c.sh","e7397aecca14752ce852797baa2b900151d0a7bee3129ff3b75fd242b8b44955"),)
+PINS+=(("s190/c.sh","4ec18bc559d07597579c8c7e9bb56bc50aa4dc20589f8642764a843e29c0f261"),)
+WRAPPER="6c1c045678dc3c87d392e854a6e0727916c0d91cadcb92dbb569e3c02e1cd27c"
+PRIVATE=tuple((path.rsplit("/",1)[1],rel) for path,rel,sub,h in LIBS if sub==10)
+NAMES=("IOKit","CoreFoundation","libedit.2.dylib","Security","libz.1.dylib",
+       "libicucore.A.dylib","libobjc.A.dylib","libstdc++.6.dylib")
+
+def prior(key,versions):
+    # Recreate the exact 1.80 markers in memory for byte comparison only.
+    seen=[]
+    for name,indices in PROBES:
+        rel="s180/"+name
+        expected=build(indices,versions)
+        data,st=checked(rel,key[2],digest(expected))
+        need(data==expected and st.st_nlink==1,"Changed 1.80 marker: "+rel)
+        executable(ROOT+"/"+rel)
+        seen.append(stamp(st))
+    return seen
+
+def candidate(data):
+    # Retain the entire PPC32 slice apart from its CPU subtype.
+    sub,paths,thin,requests=header(data,6,True)
+    need(sub==10 and thin[8:12]==words(10),"Expected a subtype 10 library.")
+    out=thin[:8]+words(0)+thin[12:]
+    after=header(out,6,True)
+    need(after[0]==0 and after[3]==requests and len(out)==len(thin)
+         and out[:11]==thin[:11] and out[12:]==thin[12:],"Library copy mismatch.")
+    return out
+
+
+def old_copies(key):
+    # Compare each installed library with the expected bytes from the original.
+    dev=key[2]
+    folder=ROOT+"/s181"
+    st=os.lstat(folder)
+    need(stat.S_ISDIR(st.st_mode) and st.st_dev==dev and
+         not stat.S_IMODE(st.st_mode)&int("022",8) and
+         sorted(os.listdir(folder))==sorted(list(NAMES)+["c.sh"]),
+         "Expected the complete 1.81 directory.")
+    seen=[stamp(st)]
+    for name,rel in PRIVATE:
+        source,orig=checked(rel,dev,dict(PINS)[rel])
+        expected=candidate(source)
+        data,installed=checked("s181/"+name,dev,digest(expected))
+        need(installed.st_nlink==1 and data==expected,"1.81 copy changed: "+name)
+        executable(folder+"/"+name)
+        seen.append(stamp(installed))
+    return seen
+
+def tables(b):
+    # header() has already checked the PPC32 slice and command bounds.
+    n,total,flags=struct.unpack_from(">3I",b,16)
+    need(flags&0x80 and not flags&0x100,"Expected two-level namespace.")
+    p=28
+    sym=None
+    dyn=None
+    for i in range(n):
+        cmd,length=struct.unpack_from(">2I",b,p)
+        if cmd==2:
+            need(sym is None and length==24,"Invalid LC_SYMTAB.")
+            sym=struct.unpack_from(">4I",b,p+8)
+        elif cmd==11:
+            need(dyn is None and length==80,"Invalid LC_DYSYMTAB.")
+            dyn=struct.unpack_from(">6I",b,p+8)
+        p+=length
+    need(sym is not None and dyn is not None,"Missing symbol tables.")
+    off,count,strings,size=sym
+    local,nlocal,ext,nextdef,und,nund=dyn
+    need(count<=65536 and off>=28+total and off%4==0 and
+         off+count*12<=strings and size>0 and strings+size<=len(b),
+         "Bad symbol or string table bounds.")
+    need(local==0 and nlocal==ext and ext+nextdef==und and und+nund==count,
+         "Unexpected symbol partitions.")
+    return off,strings,size,ext,und,count
+
+
+# Each pair counts regular non-lazy and lazy records in the 1.72 report.
+COUNTS=((1,4),(4,26),(0,1),(0,1),(0,0),(9,137))
+SETS=(("eager",14),("four",37),("full",183))
+SLOT_MESSAGE=3968
+
+def imports(blob):
+    sub,paths,image,reqs=header(blob,2,True)
+    need(sub in (0,10) and reqs==[(14,LOADER.encode("ascii"))]+
+         [(12,path.encode("ascii")) for path in CTL],"Unexpected program dependencies.")
+    off,strings,size,ext,und,count=tables(image)
+    need(0<count-und<=183,"Unexpected import count.")
+    entries=[]
+    for i in range(und,count):
+        index,typ,sect,desc,value=struct.unpack_from(">IBBHI",image,off+12*i)
+        need(typ==1 and sect==0 and value==0 and 0<index<size,
+             "Bad undefined symbol record.")
+        a=strings+index
+        b=image.find(ZERO,a,min(a+4097,strings+size))
+        provider=desc>>8
+        need(a<b and 1<=provider<=6 and (desc&7) in (0,1) and not (desc&0x40),
+             "Invalid name, provider, category or weak reference.")
+        entries.append((image[a:b],provider,desc&7))
+    entries.sort()
+    need(len(set(name for name,num,lazy in entries))==len(entries),"Duplicate import.")
+    return entries
+
+def groups(blob):
+    metadata(blob)
+    entries=imports(blob)
+    actual=[[0,0] for i in CTL]
+    for name,provider,lazy in entries:
+        actual[provider-1][lazy]+=1
+    need(tuple(tuple(pair) for pair in actual)==COUNTS,"Import counts differ from 1.72.")
+    return ([e for e in entries if not e[2]],[e for e in entries if e[1]<=4],entries)
+
+def slot_code(count,message,action=None,compact=False):
+    # Original project code for PPC32. Each group loads one word from
+    # our own __nl_symbol_ptr array, compares with zero, and branches
+    # to exit(42) if empty. The 1.83 through 1.86 probes also make calls.
+    need(count in (14,37,183),"Unexpected slot count.")
+    success=words(0x38600001,0x38800000+PAGE+SLOT_MESSAGE,0x38a00000+len(message),
+                  0x38000004,0x44000002,0x60000000,
+                  0x38600029,0x38000001,0x44000002,0x60000000)
+    fail=words(0x3860002a,0x38000001,0x44000002,0x60000000)
+    if action is None:
+        action=ZERO[:0]
+    failure_pc=12*count+len(action)+len(success)
+    if compact:
+        # Read every slot in address order before calling CoreFoundation.
+        # li r7,start / lwz r6,0(r7) / cmpwi r6,0 / beq fail /
+        # addi r7,r7,4 / cmpwi r7,end / bne back to lwz.
+        need(count==183 and action,"Unexpected XML scan.")
+        delta=28+len(action)+len(success)-12
+        need(0<delta<32768 and delta%4==0,"Invalid XML branch.")
+        scan=words(0x38e02000,0x80c70000,0x2c060000,0x41820000+delta,
+                   0x38e70004,0x2c070000+2*PAGE+4*count,0x4082ffec)
+        return scan+action+success+fail
+    parts=[]
+    for i in range(count):
+        delta=failure_pc-(12*i+8)
+        need(0<delta<32768 and delta%4==0,"Bad branch displacement.")
+        # lwz r6,slot(0) | cmpwi r6,0 | beq failure
+        parts.append(words(0x80c00000+2*PAGE+4*i,0x2c060000,0x41820000+delta))
+    return ZERO[:0].join(parts)+action+success+fail
+
+def slot_image(entries,versions,mode=None,previous=False,prior_key=False,prior_value=False,xml=False):
+    need(sum((previous,prior_key,prior_value,xml))<=1,"Conflicting probe groups.")
+    entry=KEY_ENTRY if mode is not None and not previous else ENTRY
+    # Construct a standalone project executable, using only symbol
+    # names and provider ordinals from the verified local input.
+    count=len(entries)
+    message=("S182 slots %d nonzero\n"%count).encode("ascii")
+    if xml:
+        need(mode in XML_MODES,"Unexpected XML test.")
+        message=(XML_MESSAGES[mode]+"\n").encode("ascii")
+        code=slot_code(count,message,version_calls(entries,mode,True),True)
+    elif mode is None:
+        code=slot_code(count,message)
+    elif previous:
+        need(mode in PREV_MODES,"Unexpected 1.83 probe.")
+        message=(PREV_MESSAGES[mode]+"\n").encode("ascii")
+        code=slot_code(count,message,boolean_calls(entries,mode))
+    elif prior_key:
+        need(mode in KEY_MODES,"Unexpected 1.84 probe.")
+        message=(KEY_MESSAGES[mode]+"\n").encode("ascii")
+        code=slot_code(count,message,key_calls(entries,mode))
+    elif prior_value:
+        need(mode in VALUE_MODES,"Unexpected 1.85 probe.")
+        message=(VALUE_MESSAGES[mode]+"\n").encode("ascii")
+        code=slot_code(count,message,version_calls(entries,mode))
+    else:
+        need(mode in MODES,"Unexpected call probe.")
+        message=(MESSAGES[mode]+"\n").encode("ascii")
+        code=slot_code(count,message,trace_calls(entries,mode))
+        if mode=="steps":
+            need(len(message)<=32,"Trace text overlaps.")
+            message=message.ljust(32,ZERO)+ZERO[:0].join(TRACE)
+    strings=ZERO
+    symbols=ZERO[:0]
+    last_name=ZERO[:0]
+    for name,provider,lazy in entries:
+        need(1<=provider<=6 and name>last_name and ZERO not in name,
+             "Unexpected symbol order or provider.")
+        last_name=name
+        # N_UNDF | N_EXT, two-level namespace, non-lazy in both tests.
+        symbols+=struct.pack(">IBBHI",len(strings),1,0,provider<<8,0)
+        strings+=name+ZERO
+    strings=strings.ljust((len(strings)+3)&~3,ZERO)
+    indirect=words(*range(count))
+    link=symbols+indirect+strings
+    linksize=((len(link)+PAGE-1)//PAGE)*PAGE
+    need(PAGE<=linksize<=4*PAGE,"Unexpected link data length.")
+    text=section("__text",entry,len(code),0x80000400)+section("__const",SLOT_MESSAGE,len(message),0)
+    ptrs=field("__nl_symbol_ptr")+field("__DATA")+words(2*PAGE,count*4,PAGE,2,0,0,6,0,0)
+    empty=ZERO[:0]
+    commands=[segment("__PAGEZERO",0,0,0,0,empty),
+              segment("__TEXT",PAGE,0,PAGE,5,text),
+              segment("__DATA",2*PAGE,PAGE,PAGE,3,ptrs),
+              segment("__LINKEDIT",3*PAGE,2*PAGE,linksize,1,empty),
+              words(2,24,2*PAGE,count,2*PAGE+len(symbols)+len(indirect),len(strings)),
+              words(11,80,0,0,0,0,0,count,0,0,0,0,0,0,2*PAGE+len(symbols),count,0,0,0,0),
+              request(14,LOADER)]+[request(12,CTL[i],versions[i]) for i in range(6)]+[
+              words(5,176,1,40,PAGE+entry,*([0]*39))]
+    table=empty.join(commands)
+    prefix=words(0xfeedface,18,0,2,len(commands),len(table),0x85)+table
+    need(len(prefix)<=entry and entry+len(code)<=SLOT_MESSAGE and SLOT_MESSAGE+len(message)<=PAGE,
+         "Marker overlaps text sections.")
+    body=prefix.ljust(entry,ZERO)+code
+    image=(body.ljust(SLOT_MESSAGE,ZERO)+message).ljust(2*PAGE,ZERO)+link.ljust(linksize,ZERO)
+    need(imports(image)==[(name,provider,0) for name,provider,lazy in entries],
+         "Generated import list changed.")
+    return image
+
+PREV_MODES=("type","object","value")
+PREV_MESSAGES={"type":"S183 Boolean type stable","object":"S183 Boolean object matched",
+          "value":"S183 Boolean true OK"}
+
+def boolean_calls(entries,mode):
+    # Only use the four known CoreFoundation records. Data imports supply
+    # the address of a variable, which must be read once to obtain the object.
+    need(len(entries)==183 and mode in PREV_MODES,"Unexpected import test.")
+    def slot(name,lazy):
+        record=(name.encode("ascii"),2,lazy)
+        need(entries.count(record)==1,"Missing or changed CF import: "+name)
+        return 2*PAGE+4*entries.index(record)
+    def call(name):
+        return [0x81800000+slot(name,1),0x7d8903a6,0x4e800421]
+    type_call=call("_CFBooleanGetTypeID")
+    object_call=call("_CFGetTypeID")
+    value_call=call("_CFBooleanGetValue")
+    variable=slot("_kCFBooleanTrue",0)
+    # stwu r1,-96(r1). Save the type and object above the parameter area.
+    # Child exits via syscall. It never returns to the loader.
+    eq=0x41820000
+    ne=0x40820000
+    ops=[0x9421ffa0]+type_call+[0x2c030000,eq,0x90610040]
+    if mode=="type":
+        ops+=type_call
+    else:
+        # lwz r6,slot(0) | lwz r3,0(r6) | cmpwi r3,0 | beq mismatch
+        ops+=[0x80c00000+variable,0x80660000,0x2c030000,eq,0x90610044]+object_call
+    # Compare the returned ID with the saved CFBoolean type ID.
+    ops+=[0x80c10040,0x7c033000,ne]
+    if mode=="value":
+        # Pass the checked object. Test the low byte of the Boolean result.
+        ops+=[0x80610044]+value_call+[0x706300ff,eq]
+    # Jump over the mismatch exit to the ordinary success sequence.
+    ops+=[0x48000014]
+    failure=len(ops)
+    ops+=[0x3860002b,0x38000001,0x44000002,0x60000000]
+    for i in range(failure):
+        if ops[i] in (eq,ne):
+            ops[i]+=4*(failure-i)
+    return words(*ops)
+
+KEY_ENTRY=1280
+KEY_MODES=("key","ascii","utf8")
+KEY_MESSAGES={"key":"S184 build key is a string",
+          "ascii":"S184 ASCII ProductBuildVersion OK",
+          "utf8":"S184 UTF8 ProductBuildVersion OK"}
+
+def key_calls(entries,mode):
+    need(len(entries)==183 and mode in KEY_MODES,"Unexpected key test.")
+    def slot(name,lazy):
+        record=(name.encode("ascii"),2,lazy)
+        need(entries.count(record)==1,"Missing or changed CF import: "+name)
+        return 2*PAGE+4*entries.index(record)
+    def call(name):
+        return [0x81800000+slot(name,1),0x7d8903a6,0x4e800421]
+    type_call=call("_CFStringGetTypeID")
+    object_call=call("_CFGetTypeID")
+    convert=call("_CFStringGetCString")
+    variable=slot("__kCFSystemVersionBuildVersionKey",0)
+    eq=0x41820000
+    ne=0x40820000
+    # 128-byte stack frame, ID and object at +64 and +68.
+    ops=[0x9421ff80]+type_call+[0x2c030000,eq,0x90610040]
+    # Dereference the imported variable once. Reject a null object.
+    ops+=[0x80c00000+variable,0x80660000,0x2c030000,eq,0x90610044]
+    ops+=object_call+[0x80c10040,0x7c033000,ne]
+    if mode!="key":
+        # Fill the compared region with 0xff so a partial write fails.
+        ops+=[0x38e0ffff]+[0x90e10050+i*4 for i in range(5)]
+        # CFStringGetCString(key, sp+80, 32, encoding)
+        ops+=[0x80610044,0x38810050,0x38a00020]
+        if mode=="ascii":
+            ops+=[0x38c00600]
+        else:
+            ops+=[0x3cc00800,0x60c60100]
+        ops+=convert+[0x706300ff,eq]
+        # Compare five aligned big-endian words including the terminator.
+        for i,w in enumerate(struct.unpack(">5I","ProductBuildVersion\0".encode("ascii"))):
+            ops+=[0x3c600000+(w>>16),0x60630000+(w&65535),
+                  0x80c10050+i*4,0x7c033000,ne]
+    ops+=[0x48000014]
+    failure=len(ops)
+    ops+=[0x3860002b,0x38000001,0x44000002,0x60000000]
+    for i in range(failure):
+        if ops[i] in (eq,ne):
+            ops[i]+=4*(failure-i)
+    return words(*ops)
+
+VALUE_MODES=("dict","lookup","build")
+VALUE_MESSAGES={"dict":"S185 version dictionary OK","lookup":"S185 build value is a string",
+          "build":"S185 build conversion OK"}
+
+XML_MODES=("xml","parse","round")
+XML_MESSAGES={"xml":"S191 XML data OK","parse":"S191 parsed dictionary OK",
+              "round":"S191 round trip OK"}
+
+def version_calls(entries,mode,xml=False):
+    if xml:
+        need(mode in XML_MODES,"Unknown XML mode.")
+        phase=mode
+        mode="build" if phase=="round" else "dict"
+    need(len(entries)==183 and mode in VALUE_MODES,"Unexpected version test.")
+    def slot(name,lazy):
+        record=(name.encode("ascii"),2,lazy)
+        need(entries.count(record)==1,"Missing or changed CF import: "+name)
+        return 2*PAGE+4*entries.index(record)
+    def call(name):
+        return [0x81800000+slot(name,1),0x7d8903a6,0x4e800421]
+    copy=call("__CFCopySystemVersionDictionary")
+    dictionary=call("_CFDictionaryGetTypeID")
+    actual=call("_CFGetTypeID")
+    lookup=call("_CFDictionaryGetValue")
+    string=call("_CFStringGetTypeID")
+    convert=call("_CFStringGetCString")
+    release=call("_CFRelease")
+    variable=slot("__kCFSystemVersionBuildVersionKey",0)
+    eq,ne,lt,gt=0x41820000,0x40820000,0x41800000,0x41810000
+    # PPC32. Stack +64 owns the dictionary. +68 holds the expected type.
+    # +72 holds the borrowed value until conversion. +80..111 is the buffer.
+    ops=[0x9421ff80]+copy+[0x2c030000,eq,0x90610040]
+    ops+=dictionary+[0x2c030000,eq,0x90610044,0x80610040]
+    ops+=actual+[0x80c10044,0x7c033000,ne]
+    if xml:
+        # Original dictionary at +64. Serialize with default allocator.
+        # Hold data at +112 until parsing completes. +116 holds the
+        # parsed root. The XML never goes to disk or the terminal.
+        ops+=[0x38600000,0x80810040]+call("_CFPropertyListCreateXMLData")
+        ops+=[0x2c030000,eq,0x90610070,0x80610040]+release
+        ops+=[0x80610070]+call("_CFDataGetLength")+[0x2c030000,lt,eq]
+        if phase=="xml":
+            # Shared release below now owns the data object.
+            ops+=[0x80610070,0x90610040]
+        else:
+            # NULL allocator, CFData, immutable, NULL error output.
+            ops+=[0x38600000,0x80810070,0x38a00000,0x38c00000]
+            ops+=call("_CFPropertyListCreateFromXMLData")
+            ops+=[0x2c030000,eq,0x90610074,0x80610070]+release
+            ops+=[0x80610074,0x90610040]+actual+[0x80c10044,0x7c033000,ne]
+    if mode!="dict":
+        ops+=[0x80c00000+variable,0x80860000,0x2c040000,eq,0x80610040]
+        ops+=lookup+[0x2c030000,eq,0x90610048]
+        ops+=string+[0x2c030000,eq,0x90610044,0x80610048]
+        ops+=actual+[0x80c10044,0x7c033000,ne]
+    if mode=="build":
+        ops+=[0x38e0ffff]+[0x90e10050+i*4 for i in range(8)]
+        ops+=[0x80610048,0x38810050,0x38a00020,0x3cc00800,0x60c60100]
+        ops+=convert+[0x706300ff,eq]
+    # No borrowed object is used after the dictionary is released.
+    ops+=[0x80610040]+release
+    if mode=="build":
+        # Require 1..31 printable bytes, followed by NUL within the buffer.
+        ops+=[0x38810050,0x38a00000]
+        loop=len(ops)
+        ops+=[0x7cc428ae,0x2c060000,None,0x2c060021,lt,0x2c06007e,gt,
+              0x2c05001f,eq,0x38a50001]
+        ops+=[0x48000000+((4*(loop-len(ops)))&0x03fffffc)]
+        ops[loop+2]=eq+4*(len(ops)-loop-2)
+        ops+=[0x2c050000,eq,0x38c0000a,0x7cc429ae]
+        # Prefix the retrieved value and replace the terminator with LF.
+        for i,w in enumerate(struct.unpack(">2I",("S191 id " if xml else "S185 id ").encode("ascii"))):
+            ops+=[0x3c600000+(w>>16),0x60630000+(w&65535),0x90610048+4*i]
+        ops+=[0x38600001,0x38810048,0x38a50009,0x90a10040,0x38000004,
+              0x44000002,0x60000000,0x80c10040,0x7c033000,ne]
+    ops+=[0x48000014]
+    failure=len(ops)
+    ops+=[0x3860002b,0x38000001,0x44000002,0x60000000]
+    for i in range(failure):
+        if ops[i] in (eq,ne,lt,gt):
+            ops[i]+=4*(failure-i)
+    return words(*ops)
+
+MODES=("type","steps")
+MESSAGES={"type":"S186 dictionary type stable","steps":"S186 dictionary released"}
+TRACE=tuple(("S186 > "+name+"\n").encode("ascii") for name in ("copy","type","object","release"))
+
+def trace_calls(entries,mode):
+    need(len(entries)==183 and mode in MODES,"Unexpected trace test.")
+    def call(name):
+        record=(name.encode("ascii"),2,1)
+        need(entries.count(record)==1,"Missing or changed CF import: "+name)
+        return [0x81800000+2*PAGE+4*entries.index(record),0x7d8903a6,0x4e800421]
+    eq,ne=0x41820000,0x40820000
+    def mark(i):
+        address=PAGE+SLOT_MESSAGE+32+sum(len(line) for line in TRACE[:i])
+        # Direct stdout write. Require a full line before making the call.
+        return [0x38600001,0x38800000+address,0x38a00000+len(TRACE[i]),
+                0x38000004,0x44000002,0x60000000,0x2c030000+len(TRACE[i]),ne]
+    copy=call("__CFCopySystemVersionDictionary")
+    dictionary=call("_CFDictionaryGetTypeID")
+    actual=call("_CFGetTypeID")
+    release=call("_CFRelease")
+    ops=[0x9421ff80]
+    if mode=="type":
+        ops+=dictionary+[0x2c030000,eq,0x90610044]+dictionary+[0x80c10044,0x7c033000,ne]
+    else:
+        # Retain 1.85 B's call order and 128-byte frame. Store live values
+        # above the outgoing parameter area before each diagnostic write.
+        ops+=mark(0)+copy+[0x2c030000,eq,0x90610040]
+        ops+=mark(1)+dictionary+[0x2c030000,eq,0x90610044]
+        ops+=mark(2)+[0x80610040]+actual+[0x80c10044,0x7c033000,ne]
+        ops+=mark(3)+[0x80610040]+release
+    ops+=[0x48000014]
+    failure=len(ops)
+    ops+=[0x3860002b,0x38000001,0x44000002,0x60000000]
+    for i in range(failure):
+        if ops[i] in (eq,ne):ops[i]+=4*(failure-i)
+    return words(*ops)
+
+def old_value(key,versions):
+    seen=[]
+    records=source(key[2],versions)[2]
+    for mode in VALUE_MODES:
+        rel="s185/"+mode
+        expected=slot_image(records,versions,mode,prior_value=True)
+        data,st=checked(rel,key[2],digest(expected))
+        need(st.st_nlink==1 and data==expected,"1.85 probe changed: "+mode)
+        executable(ROOT+"/"+rel)
+        seen.append(stamp(st))
+    return seen
+
+def old_trace(key,versions):
+    seen=[]
+    records=source(key[2],versions)[2]
+    for mode in MODES:
+        rel="s186/"+mode
+        expected=slot_image(records,versions,mode)
+        data,st=checked(rel,key[2],digest(expected))
+        need(st.st_nlink==1 and data==expected,"1.86 probe changed: "+mode)
+        executable(ROOT+"/"+rel)
+        seen.append(stamp(st))
+    return seen
+
+def old_key(key,versions):
+    seen=[]
+    records=source(key[2],versions)[2]
+    for mode in KEY_MODES:
+        rel="s184/"+mode
+        expected=slot_image(records,versions,mode,prior_key=True)
+        data,st=checked(rel,key[2],digest(expected))
+        need(st.st_nlink==1 and data==expected,"1.84 probe changed: "+mode)
+        executable(ROOT+"/"+rel)
+        seen.append(stamp(st))
+    return seen
+
+def old_boolean(key,versions):
+    seen=[]
+    records=source(key[2],versions)[2]
+    for mode in PREV_MODES:
+        rel="s183/"+mode
+        expected=slot_image(records,versions,mode,previous=True)
+        data,st=checked(rel,key[2],digest(expected))
+        need(st.st_nlink==1 and data==expected,"1.83 probe changed: "+mode)
+        executable(ROOT+"/"+rel)
+        seen.append(stamp(st))
+    return seen
+
+def source(dev,versions):
+    blob,st=checked("bin/launchctl",dev,dict(PINS)["bin/launchctl"])
+    need(metadata(blob)==versions,"Library versions changed.")
+    return groups(blob)
+
+def old_slots(key,versions):
+    seen=[]
+    for (name,count),records in zip(SETS,source(key[2],versions)):
+        rel="s182/"+name
+        need(len(records)==count,"1.82 import group changed.")
+        expected=slot_image(records,versions)
+        data,st=checked(rel,key[2],digest(expected))
+        need(st.st_nlink==1 and data==expected,"1.82 probe changed: "+name)
+        executable(ROOT+"/"+rel)
+        seen.append(stamp(st))
+    return seen
+
+CONTEXT=(
+    (0x3b4c,0x7c0802a6),
+    (0x3b50,0xbee1ffdc),
+    (0x3b54,0x7c400026),
+    (0x3b58,0x90010008),
+    (0x3b5c,0x7c0042a6),
+    (0x3b60,0x90410004),
+    (0x3b64,0x9421ff60),
+    (0x3b68,0x90010078),
+    (0x3b6c,0x64008000),
+    (0x3b70,0x7c0043a6),
+    (0x3b74,0x38000000),
+    (0x3b78,0x7c7d1b78),
+    (0x3b7c,0x80630020),
+    (0x3b80,0x7c9c2378),
+    (0x3b84,0x7cbe2b78),
+    (0x3b88,0x3b1d0024),
+    (0x3b8c,0x981d0098),
+    (0x3b90,0x7f83c000),
+    (0x3b94,0x419e000c),
+    (0x3b98,0x4800317d),
+    (0x3b9c,0x931d0020),
+    (0x3ba0,0x807d005c),
+    (0x3ba4,0x2f830000),
+    (0x3ba8,0x419e001c),
+    (0x3bac,0x381d0060),
+    (0x3bb0,0x7f830000),
+    (0x3bb4,0x419e0010),
+    (0x3bb8,0x4800315d),
+    (0x3bbc,0x38000000),
+    (0x3bc0,0x901d005c),
+    (0x3bc4,0x2f9c0000),
+    (0x3bc8,0x38400000),
+    (0x3bcc,0x100004c4),
+    (0x3bd0,0x38000050),
+    (0x3bd4,0x9041003c),
+    (0x3bd8,0x90410040),
+    (0x3bdc,0x7c0101ce),
+    (0x3be0,0x90410044),
+    (0x3be4,0x90410048),
+    (0x3be8,0x9041004c),
+    (0x3bec,0x90410060),
+    (0x3bf0,0x409e001c),
+    (0x3bf4,0x4bfff605),
+    (0x3bf8,0x7c641b78),
+    (0x3bfc,0x7fa3eb78),
+    (0x3ed8,0x7c7e1b78),
+    (0x3edc,0x7f83e378),
+    (0x3ee0,0x480ff945),
+    (0x3ee4,0x2f9e0000),
+    (0x3ee8,0x409efea8),
+    (0x3eec,0x4bfffe70),
+    (0x3ef0,0x81810078),
+    (0x3ef4,0x7fa3eb78),
+    (0x3ef8,0x7d8043a6),
+    (0x3efc,0x382100a0),
+    (0x3f00,0x80010008),
+    (0x3f04,0x81610004),
+    (0x3f08,0xbae1ffdc),
+    (0x3f0c,0x7c0803a6),
+    (0x3f10,0x7d708120),
+    (0x3f14,0x4e800020),
+)
+ICU="libicucore.A.dylib"
+ICU_SHA="2fb40460b649b386c3396e92548aee5490994f5d0a878927eb91fc15eb1b166d"
+# Fixed offsets in the verified private thin 1.81 ICU image only.
+# r1 is the new 160-byte frame at +0x3b68. r0 is zero until +0x3b74.
+# r2 is set to zero at +0x3bc8. Keep li r0,80 and the comparison intact.
+EDITS=((0x3b5c,0x7c0042a6,0x38000000), # li r0,0
+       (0x3b6c,0x64008000,0x90010050), # stw r0,80(r1)
+       (0x3b70,0x7c0043a6,0x90010054), # stw r0,84(r1)
+       (0x3bcc,0x100004c4,0x90410058), # stw r2,88(r1)
+       (0x3bdc,0x7c0101ce,0x9041005c), # stw r2,92(r1)
+       (0x3ef8,0x7d8043a6,0x60000000)) # nop, no vector state to restore
+def scalar_copy(data):
+    need(digest(data)==ICU_SHA,"ICU differs from the 1.87 and 1.88 reports.")
+    need(header(data,6,True)[0]==0 and data[:4]==words(0xfeedface),
+         "Expected 1.81 thin PPC32 ICU.")
+    for offset,expected in CONTEXT:
+        need(data[offset:offset+4]==words(expected),"Locale context mismatch at 0x%x."%offset)
+    parts=[]
+    cursor=0
+    for offset,expected,replacement in EDITS:
+        need(cursor<=offset and offset%4==0 and data[offset:offset+4]==words(expected),
+             "Unexpected original ICU word.")
+        parts.extend([data[cursor:offset],words(replacement)])
+        cursor=offset+4
+    parts.append(data[cursor:])
+    out="".encode("ascii").join(parts)
+    need(len(out)==len(data),"ICU length changed.")
+    cursor=0
+    for offset,expected,replacement in EDITS:
+        need(out[cursor:offset]==data[cursor:offset] and
+             out[offset:offset+4]==words(replacement),"Unintended ICU difference.")
+        cursor=offset+4
+    need(out[cursor:]==data[cursor:],"Unintended ICU tail difference.")
+    for offset in range(0x3b4c,0x3f18,4):
+        w=struct.unpack_from(">I",out,offset)[0]
+        need(w&0xfc1fffff not in (0x7c0042a6,0x7c0043a6) and w>>26!=4
+             and w&0xfc0007ff not in (0x7c0000ce,0x7c0001ce),
+             "Unexpected remaining Locale vector pattern.")
+    return out
+
+def old_icu(key):
+    dev=key[2]
+    path=ROOT+"/s189"
+    st=os.lstat(path)
+    need(stat.S_ISDIR(st.st_mode) and st.st_dev==dev and
+         os.path.realpath(path)==path and not stat.S_IMODE(st.st_mode)&int("022",8)
+         and sorted(os.listdir(path))==["c.sh",ICU],"Unexpected 1.89 directory.")
+    old,_=checked("s181/"+ICU,dev,ICU_SHA)
+    expected=scalar_copy(old)
+    installed,info=checked("s189/"+ICU,dev,digest(expected))
+    need(info.st_nlink==1 and installed==expected,"Unexpected private 1.89 ICU.")
+    executable(path+"/"+ICU)
+    return stamp(st),stamp(info),digest(installed)
+
+def build_ref(dev):
+    # Bounded optional XML hint. Never evaluate text from the spare.
+    rel="System/Library/CoreServices/SystemVersion.plist"
+    st,why=inspect_file(rel,dev)
+    if st is None or not 0<st.st_size<=65536:
+        return "?",None
+    f,st=open_input(rel,dev,65536)
+    try:
+        data=f.read(st.st_size+1)
+        stable(f,rel,st)
+    finally:
+        f.close()
+    need(len(data)==st.st_size,"Build reference changed.")
+    text=data.decode("ascii","replace")
+    value="?"
+    if ("<plist" in text and "</plist>" in text and "<!--" not in text
+        and "<!ENTITY" not in text and "<![CDATA[" not in text and
+        text.count("ProductBuildVersion")==1):
+        match=re.search(r"<key>ProductBuildVersion</key>\s*<string>([A-Za-z0-9._-]{1,31})</string>",text)
+        if match:value=str(match.group(1))
+    return value,(stamp(st),digest(data))
+
+def controls(key,versions):
+    return (prior(key,versions),old_copies(key),old_slots(key,versions),
+            old_boolean(key,versions),old_key(key,versions),old_value(key,versions),
+            old_trace(key,versions),old_icu(key),build_ref(key[2]))
+
+def reference(value):
+    need(value=="?" or re.match(r"^[A-Za-z0-9._-]{1,31}\Z",value),"Invalid build hint.")
+    return (("build.txt",(value+"\n").encode("ascii")),)
+
+def xml_images(key,versions):
+    records=source(key[2],versions)[2]
+    return tuple((name,slot_image(records,versions,name,xml=True)) for name in XML_MODES)
+
+def payload(folder,images):
+    script=os.path.join(folder,"c.sh")
+    need(not os.path.islink(script) and os.path.isfile(script),"Missing or linked c.sh.")
+    f=open(script,"rb")
+    try:
+        wrapper=f.read(32769)
+    finally:
+        f.close()
+    need(digest(wrapper)==WRAPPER,"Unexpected c.sh. Extract a fresh package.")
+    need(tuple(name for name,blob in images)==("build.txt",)+XML_MODES,"Unexpected file set.")
+    return images+(("c.sh",wrapper),)
+
+def location(key):
+    st=os.lstat(ROOT+"/s191")
+    need(st.st_dev==key[2] and stat.S_ISDIR(st.st_mode) and
+         os.path.realpath(ROOT+"/s191")==ROOT+"/s191" and
+         not stat.S_IMODE(st.st_mode)&int("022",8),"Unsafe /s191 directory.")
+    return st.st_dev,st.st_ino
+
+def check_folder(key,files):
+    here=location(key)
+    need(sorted(os.listdir(ROOT+"/s191"))==sorted([n for n,b in files]),
+         "Unexpected or incomplete /s191. Nothing will be replaced.")
+    for name,blob in files:
+        rel="s191/"+name
+        content,st=checked(rel,key[2],digest(blob))
+        need(content==blob and st.st_nlink==1 and not stat.S_IMODE(st.st_mode)&int("7022",8),
+             "Invalid installed file: "+name)
+        if name in XML_MODES:
+            executable(ROOT+"/"+rel)
+        else:
+            need(not stat.S_IMODE(st.st_mode)&int("111",8),"Unexpected executable bit.")
+        say("Verified /%s SHA256 %s"%(rel,digest(blob)))
+    need(location(key)==here,"Test folder changed.")
+
+def create_only(name,blob):
+    need(name=="c.sh" or name=="build.txt" or name in XML_MODES,"Unexpected output.")
+    flags=os.O_CREAT|os.O_EXCL|os.O_WRONLY|getattr(os,"O_NOFOLLOW",0)
+    fd=os.open(name,flags,int("755" if name in XML_MODES else "644",8))
+    try:
+        offset=0
+        while offset<len(blob):
+            n=os.write(fd,blob[offset:])
+            need(n>0,"Incomplete write.")
+            offset+=n
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+def install(key,files):
+    # Hold the mount as the working directory. Never replace any path.
+    saved=os.getcwd()
+    try:
+        os.chdir(ROOT)
+        need(os.stat(".").st_dev==key[2] and target()==key,"Disk changed before creation.")
+        os.mkdir("s191",int("755",8))
+        here=location(key)
+        os.chdir("s191")
+        st=os.stat(".")
+        need((st.st_dev,st.st_ino)==here and not os.listdir("."),"New directory changed.")
+        for name,blob in files:
+            need(target()==key and location(key)==here,"Spare changed before write.")
+            create_only(name,blob)
+        need(location(key)==here,"New folder changed during installation.")
+    finally:
+        os.chdir(saved)
+
+def stage(folder,confirm):
+    before,versions=preflight()
+    key=before[0]
+    prior_state=controls(key,versions)
+    value=prior_state[-1][0]
+    say("Verified /s189 ICU SHA256 "+prior_state[-2][2])
+    need(value!="?","G4 XML build reference unavailable. Keep the spare on the G4.")
+    say("G4 XML ProductBuildVersion="+value)
+    files=payload(folder,reference(value)+xml_images(key,versions))
+    say("S191 restored supervisor, prior probes and 1.81 libraries verified.")
+    say("Only /s191 with c.sh, build.txt and three probes will be added.")
+    if os.path.lexists(ROOT+"/s191"):
+        say("Existing /s191. Verification only.")
+    else:
+        need(confirm(key[0]),"Cancelled. No files created.")
+        need(guard()==before,"Spare changed after confirmation.")
+        need(controls(key,versions)==prior_state,"Inputs changed before installation.")
+        install(key,files)
+        say("New folder /s191 created on the spare.")
+    check_folder(key,files)
+    need(guard()==before,"Spare or boot files changed at readback.")
+    need(controls(key,versions)==prior_state,"Prior inputs changed during readback.")
+    say("S191 G4 READY. Boot files unchanged. G3 test pending.")
+
+def prompt(partition):
+    say("Target: "+ROOT+" ("+partition+"), FireWire spare.")
+    say("Match the partition in Disk Utility. Keep the main SSD unplugged.")
+    say("The G3 probe may still fault or hang. No existing library will be replaced.")
+    say("Add /s191 only? Type y to proceed or n to cancel.")
+    say("Proceed? [y/N]")
+    return sys.stdin.readline().rstrip("\r\n").lower() in ("y","yes")
+
+if __name__=="__main__":
+    try:
+        need(len(sys.argv)==1 and sys.platform=="darwin" and os.geteuid()==0
+             and sys.stdin.isatty() and sys.byteorder=="big" and os.uname()[2].split(".")[0]=="9",
+             "Use bash stage191.sh in Terminal on the Leopard G4.")
+        folder=os.path.dirname(os.path.realpath(sys.argv[0]))
+        need(os.stat(folder).st_dev==os.stat("/").st_dev,"Use the G4 internal disk.")
+        os.umask(int("022",8))
+        stage(folder,prompt)
+    except Stop:
+        say("STOP: "+str(sys.exc_info()[1]))
+        sys.exit(1)
+    except (OSError,IOError,struct.error,KeyboardInterrupt):
+        say("STOP: Disk check or file operation interrupted. Leave the spare on the G4.")
+        sys.exit(1)

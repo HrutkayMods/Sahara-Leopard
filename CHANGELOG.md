@@ -2,9 +2,43 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
-## 1.71 StartupDeps
+## 1.91 PlistRoundTrip
 
-**G4 check pending.** The [inventory](diagnostics/s171/) compares the original launchd, launchctl, sh and Bash with direct library candidates on disk and in the two compatibility directories. The [18 host tests](diagnostics/s171/test_startup171.py) passed with synthetic images and temporary files. An offline check also read the saved launchd and five compatibility libraries. No G3 boot is planned for this stage.
+**iBook G3 · Passed.** The [new probes](diagnostics/s191/) serialized the version dictionary to nonempty XML in memory and parsed it into a dictionary. The build string recovered from that second dictionary was `9L31b`, matching the spare’s XML reference from the G4. All five checks returned 41 with matching markers and paths. The root stayed read-only and the shell returned. The 80 offline tests also passed. No service was started.
+
+## 1.90 ICUBuild
+
+**iBook G3 · Passed.** The original [1.85 probes](diagnostics/s185/) ran with the [1.89 private ICU copy](diagnostics/s189/). The dictionary copy succeeded, the lookup returned a string and the UTF-8 result was `9L31b`. The [wrapper](diagnostics/s190/c.sh) reported `S190 G4 XML matched.` Both key controls and all three dictionary probes returned 41 with the expected markers and paths. The shell stayed at PID 2 under the restored supervisor with a read-only root.
+
+This run verifies the build value for this installation. The iBook did not run the full `launchctl` bootstrap command or repeat the 1.70 boot. The earlier startup failure remains open.
+
+### From library loading to the build string
+
+| Version | Machine | Observation |
+| --- | --- | --- |
+| [1.81 CtlCopies](diagnostics/s181/) | iBook G3 | All seven checks passed using private library copies. The combined child reached its marker after initialization. |
+| [1.82 CtlImports](diagnostics/s182/) | iBook G3 | The three synthetic import tables had 14, 37 and 183 nonzero slots. |
+| [1.83 CtlBoolean](diagnostics/s183/) | iBook G3 | Boolean type, object and true value checks passed. |
+| [1.84 CtlBuildKey](diagnostics/s184/) | iBook G3 | The key was a string. ASCII and UTF-8 both produced `ProductBuildVersion`. |
+| [1.85 CtlBuildValue](diagnostics/s185/) | iBook G3 | B stopped at PC `0x009a3b5c`, LR `0x009a33fc`, status 132 with no marker. Lookup and conversion did not run. |
+| [1.86 CtlDictTrace](diagnostics/s186/) | iBook G3 | Dictionary type passed. C stopped after the copy marker at the same PC and LR. The exception subcode was `0x009a3b5c`, status 132. The mapped ICU text started at `0x009a0000`. |
+| [1.87 ICUFault](diagnostics/s187/) | G4 | The saved ICU offset was `+0x3b5c`, near the start of ICU’s Locale initialization routine. |
+| [1.88 ICULocale](diagnostics/s188/) | G4 | Static inspection identified a VRSAVE read at that offset and vector operations in the same routine. |
+| [1.89 ICUScalar](diagnostics/s189/) | iBook G3 | A private copy with six instruction changes let the original 1.86 child complete the copy, type, object and release steps. All four checks passed. Other ICU paths remain untested. |
+
+## 1.80 CtlLibraries
+
+**iBook G3 · Controls matched.** Both baseline children returned 41. The individual [library tests](diagnostics/s180/) returned 133 and named IOKit, CoreFoundation, libedit and Security respectively. The combined test named IOKit first. The shell returned. These errors established the baseline for 1.81.
+
+### Startup dependencies and child controls
+
+| Version | Finding |
+| --- | --- |
+| [1.71](diagnostics/s171/) and [1.72](diagnostics/s172/) | The G4 found subtype 10 for the original launchd, launchctl and sh, and subtype 0 for Bash. It counted 212 launchd imports and 183 launchctl imports. |
+| [1.73](diagnostics/s173/) and [1.74](diagnostics/s174/) | The four selected libraries accounted for 37 imports. The G4 model found eight dependencies without a listed compatible candidate in the launchctl tree. |
+| [1.75](diagnostics/s175/) through [1.77](diagnostics/s177/) | Static scans found selected instruction patterns in four of those eight libraries. The bootstrap handler model reached the version query calls. Indirect transfers limit what the model can establish. |
+| [1.78 ChildLoad](diagnostics/s178/) | On the G3 both Bash controls exited 0. The original sh and launchctl children each reported an incompatible CPU subtype and status 133. Either could produce the earlier message. |
+| [1.79 ShellMode](diagnostics/s179/) | All five Bash invocations passed on the G3, including POSIX login mode with input from a pipe. This check used Bash under different names. |
 
 ## 1.70 PID1Trial
 

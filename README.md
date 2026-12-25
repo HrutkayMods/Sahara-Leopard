@@ -4,13 +4,13 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[1.70 PID1Trial on the iBook G3](CHANGELOG.md#170-pid1trial)**
+**[1.90 ICUBuild passed on the 800 MHz iBook G3](CHANGELOG.md#190-icubuild)**
 
-The kernel identified the trial copy of Apple’s `launchd` as PID 1. The loader mapped the compatibility libraries and announced a call to the executable’s initializer. A CPU subtype error followed, then the iBook rebooted before a single-user prompt appeared.
+CoreFoundation read `ProductBuildVersion` as `9L31b`. The G4 independently read the same value from the spare’s XML file. The original dictionary test that crashed in 1.85 completed with a private ICU copy. All five checks passed and the console stayed available.
 
-The G4 restored the original Sahara supervisor on the spare and verified the baseline. The error did not identify the failing executable.
+The [1.70 PID 1 trial](CHANGELOG.md#170-pid1trial) remains the last startup attempt. The iBook rebooted before a single-user prompt appeared. The later probes run under the restored Sahara supervisor.
 
-**[1.71 StartupDeps](diagnostics/README.md#171-startupdeps)** is ready for a read-only G4 inventory of the restored spare. Hardware results are pending.
+**[1.91 PlistRoundTrip passed on the iBook](diagnostics/README.md#191-plistroundtrip)**. The G3 converted the dictionary to XML in memory and read the same build string from the parsed copy.
 
 ## What runs on the iBook?
 
