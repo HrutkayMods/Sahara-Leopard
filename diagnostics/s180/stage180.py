@@ -1,0 +1,512 @@
+"""Sahara Leopard 1.80 CtlLibraries. G4 checks and library load probes. Python 2.5+."""
+import sys
+if __name__ == "__main__":
+    # -E -S already omits environment and site packages. Exclude the script directory.
+    if sys.path and sys.path[0] == sys.argv[0].rsplit("/",1)[0]:
+        del sys.path[0]
+import struct, errno, os, re, stat, hashlib, subprocess
+
+ROOT = "/Volumes/SorbetG3-Test"
+ACTIVE = "launchd"
+ORIGINAL = "launchd.original"
+SAVE = ".sahara-079A-supervisor"
+TEMP = ".sahara-079A-candidate"
+SUP = "4459718d356c8d02e2b666402a6780f7c9ceb714e1fc9aef374e3366556362d9"
+APPLE = "7f1d3d5d5b6e2a7de47375f5b732ab08098e6637d0e826fd7460ab0128964889"
+MARKERS = (
+    ("s79/c.sh","5492144d3830a31152e5bbaa20fe6ccaad1f0e745efe790a03fb13bc86bab67e"),
+    ("s79/launchd-checkpoint","d4681dcb266d959dc733c581f96e0e8b5aef485910972db91ea689a38d338081"),
+    ("s79/libbsm.dylib","cd92a12fa11045a53f23da1592468cb69f1b19d0a3ba27d589f79fa64df9859c"),
+    ("usr/lib/libbsm.dylib","e7bc61f47d85b796188743f25f97eff3893299f0205c8cb6098b481898376bee"))
+class Stop(Exception):
+    pass
+
+def need(ok, message):
+    if not ok:
+        raise Stop(message)
+
+def say(s):
+    sys.stdout.write(s+"\n")
+    sys.stdout.flush()
+
+def output(args):
+    p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         env={"LC_ALL":"C","PATH":"/usr/bin:/bin:/usr/sbin:/sbin"})
+    data, error = p.communicate()
+    need(p.returncode==0,"Could not inspect the mounted disk.")
+    return data.decode("ascii","replace")
+
+def identify(table, volumes):
+    matches = [s for s in table.splitlines() if " on "+ROOT+" " in s]
+    need(len(matches)==1,"Expected the spare at "+ROOT+". Check the G4 mount list. Do not rename a disk.")
+    need(not [v for v in volumes if v.lower().startswith("sorbetg3-test ")],
+         "Another similarly named volume is present.")
+    m = re.match(r"^/dev/((disk[0-9]+)(?:s[0-9]+)+) on "+re.escape(ROOT)+r" \(([^()]*)\)$",matches[0])
+    need(m,"Expected a disk partition at the test mount.")
+    flags = [x.strip() for x in m.group(3).split(",")]
+    need(flags[0]=="hfs" and "local" in flags,
+         "Expected a local HFS+ test volume on the G4.")
+    roots = [s for s in table.splitlines() if " on / (" in s]
+    need(len(roots)==1,"Cannot identify G4 startup disk.")
+    boot = re.match(r"^/dev/(disk[0-9]+)(?:s[0-9]+)* on / \(",roots[0])
+    need(boot and boot.group(1)!=m.group(2),"Test volume must be on a separate disk.")
+    return str(m.group(1))
+
+def external(info):
+    bus = re.search(r"(?im)^\s*(?:Protocol|Bus Protocol|Connection Bus|Interface Type)\s*:\s*(FireWire|FireWire 400|FireWire 800|USB)\s*$",info)
+    need(bus and not re.search(r"(?im)^\s*(?:Internal\s*:\s*Yes|Device Location\s*:\s*Internal)\s*$",info),
+         "Could not confirm an external FireWire or USB disk. Check diskutil info on the G4.")
+    return str(bus.group(1))
+
+def target():
+    dev = identify(output(["/sbin/mount"]), os.listdir("/Volumes"))
+    info = output(["/usr/sbin/diskutil","info","/dev/"+dev])
+    bus = external(info)
+    need(bus.startswith("FireWire"),"Use the restored FireWire spare after 1.70.")
+    root = os.lstat(ROOT)
+    sb = os.lstat(ROOT+"/sbin")
+    need(os.path.realpath(ROOT+"/sbin")==ROOT+"/sbin" and stat.S_ISDIR(root.st_mode)
+         and stat.S_ISDIR(sb.st_mode) and sb.st_dev==root.st_dev and
+         root.st_dev!=os.stat("/").st_dev and root.st_dev!=os.stat("/Volumes").st_dev,
+         "Refusing linked or unexpected volume layout.")
+    return (dev,bus,root.st_dev,sb.st_ino)
+
+def executable(name):
+    mode = stat.S_IMODE(os.lstat(name).st_mode)
+    need((mode & int("111",8)) and not (mode & int("7022",8)),
+         "Unexpected executable permissions: "+name)
+
+DYLD = '481b3da238f88aa1cabdfc8484d892501609f16fe289f1c1491b08090dd7e51a'
+def inspect_file(rel, device):
+    # Never walk through a link, including /var on the clone.
+    path = ROOT
+    parts = rel.split("/")
+    for i,part in enumerate(parts):
+        path = os.path.join(path,part)
+        try:
+            st = os.lstat(path)
+        except OSError:
+            if sys.exc_info()[1].errno==errno.ENOENT:
+                return None,"missing"
+            return None,"unavailable"
+        if st.st_dev!=device or stat.S_ISLNK(st.st_mode):
+            return None,"skipped link or different device"
+        if i<len(parts)-1 and not stat.S_ISDIR(st.st_mode):
+            return None,"unexpected directory layout"
+    if not stat.S_ISREG(st.st_mode):
+        return None,"not a regular file"
+    return st,"regular"
+
+MATH = "/usr/lib/system/libmathCommon.A.dylib"
+SYSTEM = "/usr/lib/libSystem.B.dylib"
+GCC = "/usr/lib/libgcc_s.1.dylib"
+BSM = "/usr/lib/libbsm.dylib"
+LOADER = "/usr/lib/dyld"
+KNOWN = (LOADER,BSM,GCC,SYSTEM,MATH)
+
+def header(data,kind,details=False):
+    # Read the sole PPC32 slice from a thin or universal Mach-O.
+    need(len(data)>=28,"short header")
+    magic = struct.unpack(">I",data[:4])[0]
+    base,size,outer = 0,len(data),None
+    if magic in (0xcafebabe,0xbebafeca):
+        order = {0xcafebabe:">",0xbebafeca:"<"}[magic]
+        n = struct.unpack(order+"I",data[4:8])[0]
+        need(1<=n<=128 and 8+20*n<=len(data),"bad architecture count")
+        spans = []
+        for i in range(n):
+            off = 8+20*i
+            cpu,sub,start,count,align = struct.unpack(order+"5I",data[off:off+20])
+            need(align<=30 and not start%(1<<align) and start>=8+20*n and
+                 count>=28 and start+count<=len(data),"invalid architecture range")
+            spans.append((start,start+count))
+            if cpu==18:
+                need(outer is None,"multiple PPC32 slices")
+                base,size,outer = start,count,sub
+        spans.sort()
+        for i in range(1,n):
+            need(spans[i-1][1]<=spans[i][0],"overlapping architecture ranges")
+        need(outer is not None,"no PPC32 slice")
+    magic,cpu,sub,typ,n,total,flags = struct.unpack(">7I",data[base:base+28])
+    need(magic==0xfeedface and cpu==18 and typ==kind,"unexpected PPC32 file type")
+    need(outer is None or outer==sub,"PPC32 header mismatch")
+    need(0<n<=4096 and n*8<=total<=size-28,"invalid load command table")
+    pos = base+28
+    end = pos+total
+    requests = []
+    paths = []
+    for i in range(n):
+        need(pos+8<=end,"short load command")
+        cmd,length = struct.unpack(">2I",data[pos:pos+8])
+        need(length>=8 and length%4==0 and pos+length<=end,"invalid load command")
+        if cmd in (0xe,0xc,0x80000018,0x8000001f,0x80000023,0x20):
+            minimum = 24
+            if cmd==0xe:
+                minimum = 12
+            need(length>=minimum,"short dependency record")
+            off = struct.unpack(">I",data[pos+8:pos+12])[0]
+            need(minimum<=off<length,"invalid dependency offset")
+            term = data.find("\x00".encode("ascii"),pos+off,pos+length)
+            need(term>pos+off,"invalid dependency name")
+            raw = data[pos+off:term]
+            requests.append((cmd,raw))
+            known = [p for p in KNOWN if p.encode("ascii")==raw]
+            paths.append((known or ["other"])[0])
+        pos += length
+    need(pos==end,"unexpected load command length")
+    if details:
+        return sub,paths,data[base:base+size],requests
+    return sub,paths
+
+def stamp(st):
+    return st.st_dev, st.st_ino, st.st_size, st.st_mode, st.st_mtime, st.st_ctime
+
+def open_input(rel, dev, limit):
+    st, why = inspect_file(rel, dev)
+    need(st is not None, rel+" "+why)
+    path = ROOT+"/"+rel
+    need(0 < st.st_size <= limit and os.path.realpath(path)==path,
+         "Unexpected size or path for "+rel)
+    fd = os.open(path, os.O_RDONLY | getattr(os,"O_NOFOLLOW",0) | getattr(os,"O_NONBLOCK",0))
+    f = os.fdopen(fd,"rb")
+    if stamp(os.fstat(fd))!=stamp(st):
+        f.close()
+        raise Stop("File changed before read: "+rel)
+    return f,st
+
+def stable(f,rel,st):
+    need(stamp(os.fstat(f.fileno()))==stamp(st) and
+         stamp(os.lstat(ROOT+"/"+rel))==stamp(st),"File changed during read: "+rel)
+
+def checked(rel,dev,digest):
+    f,st=open_input(rel,dev,67108864)
+    try:
+        data=f.read(st.st_size+1)
+        stable(f,rel,st)
+    finally:
+        f.close()
+    need(len(data)==st.st_size and hashlib.sha256(data).hexdigest()==digest,
+         "Reference mismatch: "+rel)
+    return data,st
+
+def absent(rel):
+    try:
+        os.lstat(ROOT+"/"+rel)
+    except OSError:
+        if sys.exc_info()[1].errno==errno.ENOENT:
+            return
+        raise
+    raise Stop("Unexpected "+rel+". Check that this is the restored spare.")
+
+SUPPORT=(
+    ('SaharaMount24/mount', '077c570ebd48bb62f8470d71155f9ce3d3204764d4c9501e66a8dd703e2226a3'),
+    ('SaharaMount24/libutil.dylib', 'c83d8ecc53460111e120e95becf68a48bb52f4b3fc6ec6fdb29293de418bed0b'),
+    ('SaharaCompat07/patched/libSystem.B.dylib', 'f54137696b352b5b436708a692e9aaedf8a2cc0119fcd757bd1e85a0f497fb07'),
+    ('SaharaCompat07/patched/libgcc_s.1.dylib', '6c41d7a914094e06386f6d0ddd2708a4186e542fd8f20525ec425003519541fb'),
+    ('SaharaCompat07/patched/libmathCommon.A.dylib', '849d9ed51e4a7cbe563c32b0d94ae3d80a8d5e50f4946161b6700725a92ae798'),
+    ('SaharaCompat07/patched/libiconv.2.dylib', '2ee09343e7f77fc7175b022537e597d4ada7584feab1cfd8127b7d74474a6eea'),
+    ('SaharaCompat07/patched/libncurses.5.4.dylib', '09f9242d22933ccd58cbccef0878c7c1d54d401afd407ba60e6c8703d429484d'),
+)
+
+PRIOR169=(
+    ("s169/late","5e62352abe058409a8f61b7dfd8664c15e4ce7c26d6ad017145f54285bda1a0c"),
+    ("s169/early","bc4647b24986cbcc2b95f64df6a8e6b01048573fd68dd58458d9eeb3f07d3545"),
+    ("s169/c.sh","8e475641a1f089a4ecb03673dae20aa6184fe0df4fda286d08eeda48aea2e757"))
+BASH140='b88ce3a563049c8c0fee69c42fcca86e81fe5ec811a5a160cd4eec4afb5803bd'
+def digest(blob):
+    return hashlib.sha256(blob).hexdigest()
+
+
+ABSENT=("sbin/"+SAVE,"sbin/"+TEMP,"s126","sbin/Sahara-130-saved-supervisor",
+        "sbin/Sahara-130-staging","sbin/Sahara-170-saved-supervisor",
+        "sbin/Sahara-170-staging","sbin/launchd.s170")
+PINS=(("sbin/"+ACTIVE,SUP),("sbin/"+ORIGINAL,APPLE),("usr/lib/dyld",DYLD),
+      ("bin/bash",BASH140))+MARKERS[:3]+SUPPORT+PRIOR169
+PINS+=(("bin/launchctl","9993084f804dc9d30344040f738d8909c83d6cfd8b3924f6d70b2aba86efcb34"),("bin/sh","849e10d0502bc9a71670933ce21c221ab1b1531ae5448f68d2ae7afa0d5dae3d"))
+PINS+=(("s178/c.sh","9a6c3fbafce5cc76cde2204652355ee37e2977ef5342843ad41de1b59e2dadc3"),)
+
+CTL=(
+    '/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit',
+    '/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation',
+    '/usr/lib/libedit.2.dylib',
+    '/System/Library/Frameworks/Security.framework/Versions/A/Security',
+    '/usr/lib/libgcc_s.1.dylib',
+    '/usr/lib/libSystem.B.dylib',
+)
+LIBS=(
+    ('/usr/lib/libbsm.dylib', 's79/libbsm.dylib', 0, 'cd92a12fa11045a53f23da1592468cb69f1b19d0a3ba27d589f79fa64df9859c'),
+    ('/usr/lib/libgcc_s.1.dylib', 'SaharaCompat07/patched/libgcc_s.1.dylib', 0, '6c41d7a914094e06386f6d0ddd2708a4186e542fd8f20525ec425003519541fb'),
+    ('/usr/lib/libSystem.B.dylib', 'SaharaCompat07/patched/libSystem.B.dylib', 0, 'f54137696b352b5b436708a692e9aaedf8a2cc0119fcd757bd1e85a0f497fb07'),
+    ('/usr/lib/system/libmathCommon.A.dylib', 'SaharaCompat07/patched/libmathCommon.A.dylib', 0, '849d9ed51e4a7cbe563c32b0d94ae3d80a8d5e50f4946161b6700725a92ae798'),
+    ('/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit', 'System/Library/Frameworks/IOKit.framework/Versions/A/IOKit', 10, 'bee04d8d0d1f00ef185af842f057d3be8fabe723d02a69d70f2d3dab1a684ad1'),
+    ('/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation', 'System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation', 10, 'c6dcce9dc176692855e690488bada4a9d36e2c555fd61e52922298af27eb8ebe'),
+    ('/usr/lib/libedit.2.dylib', 'usr/lib/libedit.2.dylib', 10, 'c1d497a288e3b7002c7aeb4e72ceb5f6e5de044f9d737e852066eb0039880a35'),
+    ('/System/Library/Frameworks/Security.framework/Versions/A/Security', 'System/Library/Frameworks/Security.framework/Versions/A/Security', 10, 'b057a30e1ae2647116ae78587cbdc8020a1dca97a41c19281e5cff93c708aca2'),
+    ('/usr/lib/libz.1.dylib', 'usr/lib/libz.1.2.3.dylib', 10, 'ff17d0137c03dd7141bff98475d8788710b952ccc9fc8ece94a3e0ddb5ee5180'),
+    ('/usr/lib/libicucore.A.dylib', 'usr/lib/libicucore.A.dylib', 10, '7201f6e922a3855f5ff8c4d2302007211510254d962932db684fc3ec172059f0'),
+    ('/usr/lib/libobjc.A.dylib', 'usr/lib/libobjc.A.dylib', 10, '63b6886d98634090ddd17cab17693ad75c82957d96a13004adb06c890e6a00fb'),
+    ('/usr/lib/libauto.dylib', 'usr/lib/libauto.dylib', 0, '07b23b40e81d5e5509f11f374cc43d685cfd69944d1928d9936b36d132a12ec4'),
+    ('/usr/lib/libncurses.5.4.dylib', 'SaharaCompat07/patched/libncurses.5.4.dylib', 0, '09f9242d22933ccd58cbccef0878c7c1d54d401afd407ba60e6c8703d429484d'),
+    ('/usr/lib/libstdc++.6.dylib', 'usr/lib/libstdc++.6.0.4.dylib', 10, '227032a31d558ee7675af925758f8ca4da94b8c4646d4c94f697aca7cb22a9a4'),
+    ('/usr/lib/libiconv.2.dylib', 'SaharaCompat07/patched/libiconv.2.dylib', 0, '2ee09343e7f77fc7175b022537e597d4ada7584feab1cfd8127b7d74474a6eea'),
+)
+ZLIB="usr/lib/libz.1.dylib"
+CXX="usr/lib/libstdc++.6.dylib"
+ALIASES={ZLIB:"libz.1.",CXX:"libstdc++.6."}
+KIND={12:"regular",0x80000018:"weak",0x8000001f:"re-export",
+      0x80000023:"upward",0x20:"lazy"}
+def read_alias(rel,dev,links):
+    # Inspect the link itself. Never dereference the link with open().
+    need(rel in ALIASES,"Unknown alias.")
+    for part in ("usr","usr/lib"):
+        st=os.lstat(ROOT+"/"+part)
+        need(st.st_dev==dev and stat.S_ISDIR(st.st_mode),"Unexpected usr/lib layout.")
+    path=ROOT+"/"+rel
+    st=os.lstat(path)
+    if st.st_dev!=dev or not stat.S_ISLNK(st.st_mode):
+        need(rel not in links,"Library alias changed.")
+        return None
+    raw=os.readlink(path)
+    record=(stamp(st),raw)
+    need(stamp(os.lstat(path))==stamp(st) and links.get(rel,record)==record,
+         "Library alias changed.")
+    links[rel]=record
+    # Accept one versioned leaf in the same family. Absolute names are
+    # interpreted under the *spare*. No nested aliases or parent steps.
+    if raw.startswith("/usr/lib/"):
+        raw=raw[len("/usr/lib/"):]
+    elif raw.startswith("./"):
+        raw=raw[2:]
+    if not re.match("^"+re.escape(ALIASES[rel])+r"[0-9]{1,4}(?:\.[0-9]{1,4}){0,3}\.dylib\Z",raw):
+        return None
+    return "usr/lib/"+raw
+
+PINS+=(("s179/c.sh","bf59e2b313245c16580b824f5775692e7a5462f566658de5a172d68d04876cf7"),)
+PINS+=tuple((rel,h) for path,rel,sub,h in LIBS if rel.startswith(("System/","usr/lib/")))
+
+def check_paths(dev):
+    links={}
+    for path,rel,sub,h in LIBS:
+        if path[1:] in ALIASES:
+            need(read_alias(path[1:],dev,links)==rel,"Unexpected library alias.")
+        for prefix in ("s79/","SaharaCompat07/patched/"):
+            name=prefix+path.split("/")[-1]
+            if name!=rel:
+                absent(name)
+    return links
+
+def guard():
+    key=target()
+    dev=key[2]
+    for rel in ABSENT:
+        absent(rel)
+    seen=[check_paths(dev)]
+    for rel,h in PINS:
+        data,st=checked(rel,dev,h)
+        if rel=="sbin/"+ACTIVE:
+            need(st.st_nlink==1,"Unexpected supervisor link count.")
+        if rel in ("sbin/"+ACTIVE,"sbin/"+ORIGINAL,"bin/bash","bin/sh","bin/launchctl","SaharaMount24/mount"):
+            executable(ROOT+"/"+rel)
+        seen.append(stamp(st))
+    need(target()==key,"Spare changed during verification.")
+    return key,seen
+
+def preflight():
+    before=guard()
+    dev=before[0][2]
+    for rel,sub in (("bin/bash",0),("bin/sh",10),("bin/launchctl",10)):
+        data,st=checked(rel,dev,dict(PINS)[rel])
+        need(header(data,2)[0]==sub,"Changed program header.")
+        if rel=="bin/launchctl":
+            versions=metadata(data)
+            for name,values in zip(CTL,versions):
+                say("  %s current=%d compatibility=%d"%(name,values[1],values[2]))
+        say("/%s PPC32 subtype %d, hash verified."%(rel,sub))
+    need(target()==before[0],"Spare changed during preflight.")
+    return before,versions
+
+PAGE=4096
+ENTRY=1536
+MESSAGE=1600
+MARK="S180 marker\n".encode("ascii")
+ZERO="\0".encode("ascii")
+
+
+def words(*values):
+    return struct.pack(">%dI"%len(values),*values)
+
+def field(name):
+    return name.encode("ascii").ljust(16,ZERO)
+
+def segment(name,vm,offset,size,prot,sections):
+    return (words(1,56+len(sections))+field(name)+
+            words(vm,PAGE,offset,size,prot,prot,len(sections)//68,0)+sections)
+
+def section(name,off,size,flags):
+    return field(name)+field("__TEXT")+words(PAGE+off,size,off,2,0,0,flags,0,0)
+
+def request(cmd,name,values=None):
+    raw=name.encode("ascii")+ZERO
+    raw=raw.ljust((len(raw)+3)&~3,ZERO)
+    if cmd==14:
+        return words(cmd,12+len(raw),12)+raw
+    return words(cmd,24+len(raw),24)+words(*values)+raw
+
+def marker():
+    # Same write and exit sequence as the project's console model.
+    # write(1, marker, length), then exit(41). No parameters are read.
+    return words(0x38600001,0x38800000+PAGE+MESSAGE,0x38a00000+len(MARK),
+                 0x38000004,0x44000002,0x60000000,
+                 0x38600029,0x38000001,0x44000002,0x60000000)
+
+PROBES=(("base",()),("io",(0,)),("cf",(1,)),("edit",(2,)),("security",(3,)),("all",(0,1,2,3)))
+
+def metadata(blob):
+    sub,paths,thin,requests=header(blob,2,True)
+    need(sub==10 and [raw for cmd,raw in requests if cmd==14]==[LOADER.encode("ascii")],
+         "Unexpected launchctl loader.")
+    need([(cmd,raw) for cmd,raw in requests if cmd!=14]==[(12,p.encode("ascii")) for p in CTL],
+         "Unexpected launchctl library list.")
+    values=[]
+    pos=28
+    for i in range(struct.unpack(">I",thin[16:20])[0]):
+        cmd,n=struct.unpack(">II",thin[pos:pos+8])
+        if cmd==12:
+            values.append(struct.unpack(">III",thin[pos+12:pos+24]))
+        pos+=n
+    need(len(values)==6,"Incomplete library metadata.")
+    return tuple(values)
+
+def build(indices,versions):
+    need(indices in [v for k,v in PROBES] and len(versions)==6,"Unknown probe.")
+    order=indices+(4,5)
+    sub=0
+    code=marker()
+    sections=section("__text",ENTRY,len(code),0x80000400)+section("__const",MESSAGE,len(MARK),0)
+    empty=ZERO[:0]
+    commands=[segment("__PAGEZERO",0,0,0,0,empty),
+              segment("__TEXT",PAGE,0,PAGE,5,sections),
+              segment("__DATA",2*PAGE,PAGE,PAGE,3,empty),
+              segment("__LINKEDIT",3*PAGE,2*PAGE,PAGE,1,empty),
+              words(2,24,2*PAGE,0,2*PAGE,4),
+              words(11,80,*([0]*18)),
+              request(14,LOADER)]+[request(12,CTL[i],versions[i]) for i in order]+[
+              words(5,176,1,40,PAGE+ENTRY,*([0]*39))]
+    table=empty.join(commands)
+    header=words(0xfeedface,18,sub,2,len(commands),len(table),0x85)
+    need(len(header+table)<=ENTRY and ENTRY+len(code)<=MESSAGE,"Image layout error.")
+    body=(header+table).ljust(ENTRY,ZERO)+code
+    return (body.ljust(MESSAGE,ZERO)+MARK).ljust(3*PAGE,ZERO)
+
+WRAPPER="e05ba982f59943a01554f939b245ecb69a0eb1b5f6e264149c066bef40e8cbe9"
+def payload(folder,versions):
+    script=os.path.join(folder,"c.sh")
+    need(not os.path.islink(script) and os.path.isfile(script),"Missing or linked c.sh.")
+    f=open(script,"rb")
+    try:
+        wrapper=f.read(32769)
+    finally:
+        f.close()
+    need(digest(wrapper)==WRAPPER,"Unexpected c.sh. Extract a fresh package.")
+    files=[]
+    for name,indices in PROBES:
+        blob=build(indices,versions)
+        sub,paths,thin,refs=header(blob,2,True)
+        expected=[(14,LOADER.encode("ascii"))]+[(12,CTL[i].encode("ascii")) for i in indices+(4,5)]
+        need(sub==0 and refs==expected and len(blob)==PAGE*3 and blob[ENTRY:ENTRY+40]==marker(),
+             "Generated probe mismatch.")
+        files.append((name,blob))
+    return tuple(files)+(("c.sh",wrapper),)
+
+def location(key):
+    st=os.lstat(ROOT+"/s180")
+    need(st.st_dev==key[2] and stat.S_ISDIR(st.st_mode) and
+         os.path.realpath(ROOT+"/s180")==ROOT+"/s180" and
+         not stat.S_IMODE(st.st_mode)&int("022",8),"Unsafe /s180 directory.")
+    return st.st_dev,st.st_ino
+
+def check_folder(key,files):
+    here=location(key)
+    need(sorted(os.listdir(ROOT+"/s180"))==sorted([n for n,b in files]),
+         "Unexpected or incomplete /s180. Nothing will be replaced.")
+    for name,blob in files:
+        rel="s180/"+name
+        content,st=checked(rel,key[2],digest(blob))
+        need(content==blob and st.st_nlink==1 and not stat.S_IMODE(st.st_mode)&int("7022",8),
+             "Invalid installed file: "+name)
+        if name!="c.sh":
+            executable(ROOT+"/"+rel)
+        say("Verified /%s SHA256 %s"%(rel,digest(blob)))
+    need(location(key)==here,"Test folder changed.")
+
+def create_only(name,blob):
+    need(name=="c.sh" or name in dict(PROBES),"Unexpected output.")
+    flags=os.O_CREAT|os.O_EXCL|os.O_WRONLY|getattr(os,"O_NOFOLLOW",0)
+    fd=os.open(name,flags,int("644" if name=="c.sh" else "755",8))
+    try:
+        offset=0
+        while offset<len(blob):
+            n=os.write(fd,blob[offset:])
+            need(n>0,"Incomplete write.")
+            offset+=n
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+def install(key,files):
+    # Hold the mount as the working directory. Never replace any path.
+    saved=os.getcwd()
+    try:
+        os.chdir(ROOT)
+        need(os.stat(".").st_dev==key[2] and target()==key,"Disk changed before creation.")
+        os.mkdir("s180",int("755",8))
+        here=location(key)
+        os.chdir("s180")
+        st=os.stat(".")
+        need((st.st_dev,st.st_ino)==here and not os.listdir("."),"New directory changed.")
+        for name,blob in files:
+            need(target()==key and location(key)==here,"Spare changed before write.")
+            create_only(name,blob)
+        need(location(key)==here,"New folder changed during installation.")
+    finally:
+        os.chdir(saved)
+
+def stage(folder,confirm):
+    before,versions=preflight()
+    key=before[0]
+    files=payload(folder,versions)
+    say("S180 restored supervisor and 1.79 script verified.")
+    say("Only /s180 with six probes and c.sh will be added. No boot changes.")
+    if os.path.lexists(ROOT+"/s180"):
+        say("Existing /s180. Verification only.")
+    else:
+        need(confirm(key[0]),"Cancelled. No files created.")
+        need(guard()==before,"Spare changed after confirmation.")
+        install(key,files)
+        say("New folder /s180 created on the spare.")
+    check_folder(key,files)
+    need(guard()==before,"Spare or boot files changed at readback.")
+    say("S180 G4 READY. Boot files unchanged. G3 test pending.")
+
+def prompt(partition):
+    say("Target: "+ROOT+" ("+partition+"), FireWire spare.")
+    say("Match the partition in Disk Utility. Keep the main SSD unplugged.")
+    say("Add /s180 only? Type y to proceed or n to cancel.")
+    say("Proceed? [y/N]")
+    return sys.stdin.readline().rstrip("\r\n").lower() in ("y","yes")
+
+if __name__=="__main__":
+    try:
+        need(len(sys.argv)==1 and sys.platform=="darwin" and os.geteuid()==0
+             and sys.stdin.isatty() and sys.byteorder=="big" and os.uname()[2].split(".")[0]=="9",
+             "Use bash stage180.sh in Terminal on the Leopard G4.")
+        folder=os.path.dirname(os.path.realpath(sys.argv[0]))
+        need(os.stat(folder).st_dev==os.stat("/").st_dev,"Use the G4 internal disk.")
+        os.umask(int("022",8))
+        stage(folder,prompt)
+    except Stop:
+        say("STOP: "+str(sys.exc_info()[1]))
+        sys.exit(1)
+    except (OSError,IOError,struct.error,KeyboardInterrupt):
+        say("STOP: Disk check or file operation interrupted. Leave the spare on the G4.")
+        sys.exit(1)

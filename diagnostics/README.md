@@ -696,3 +696,17 @@ The [PipeBoth probes](s161/) passed on the physical iBook. Both readers appeared
 **Historical lab trial. The test iBook rebooted.** Read the [hardware result](../CHANGELOG.md#170-pid1trial) and [recovery procedure](s170/RECOVERY.txt) before reviewing the [switch script](s170/stage170p.sh). Arming replaces the active startup program on the lab spare until a manual G4 restore. It requires the earlier lab files and a dedicated, expendable FireWire volume. Keep the working SSD disconnected. Never run this trial on a production volume.
 
 The diagnostic shell is unavailable during the trial. There is no `s170 c` step. The G4 restored the prior supervisor after the recorded run. The [console tests](s170/test_console170p.py) and [switch tests](s170/test_switch170p.py) use a model and temporary files on a development host.
+
+### 1.71 StartupDeps
+
+The [G4 inventory](s171/) completed on the restored spare. The [hardware log](../CHANGELOG.md#startup-dependencies-and-child-controls) covers the dependency and initializer models through 1.77, then the 1.78 and 1.79 child controls. A static model cannot identify which executable reported the 1.70 error.
+
+### 1.80 CtlLibraries
+
+[1.80](s180/) records the original library failures. [1.81](s181/) generates test copies from local inputs. The later diagnostics use synthetic executables with selected imports from the local launchctl. Their markers demonstrate the specific operations listed in the [hardware log](../CHANGELOG.md#from-library-loading-to-the-build-string). No full bootstrap is attempted.
+
+### 1.90 ICUBuild
+
+The [G4 verifier](s190/stage190.py) checks the original probes and private copies, including the expected [1.89 ICU](s189/stage189.py) bytes. The [G3 wrapper](s190/c.sh) brackets three 1.85 children with two 1.84 UTF-8 controls. It compares the build string with a separately read XML reference when available. The [iBook result](../CHANGELOG.md#190-icubuild) includes a successful comparison.
+
+These stages require the restored lab spare with its earlier diagnostic folders intact. Keep the primary SSD disconnected. Host tests use temporary files, simulated children and synthetic images. The G4 checks local originals. Neither the software from the spare nor hardware reports are included here.

@@ -8,7 +8,9 @@ The [1.40 comparison](CHANGELOG.md#140-consolecompare) reproduced the [1.30 load
 
 The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer call for a modified copy of Apple’s `launchd` at PID 1. The iBook then reported a CPU subtype error and rebooted. The G4 verified restoration of the Sahara supervisor.
 
-Next, compare the PowerPC subtypes and direct library requests of `launchctl` and the two shells on the restored spare. Record the identity of the failing executable before changing any startup helper. Track completion of the initializer, entry into the service manager, and a usable single-user prompt separately.
+[1.90 ICUBuild](CHANGELOG.md#190-icubuild) recovered the build string on the G3 after the private ICU change. Next, check whether a dictionary converted to XML and parsed in memory returns the same build string.
+
+The original shell and `launchctl` each produced a CPU subtype error in the 1.78 child test. Identify the process that failed in the 1.70 trial before changing any startup helper. Track initializer completion, entry into the service manager and a usable single-user prompt separately.
 
 ## From the console to a desktop
 
