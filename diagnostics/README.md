@@ -733,3 +733,17 @@ These stages require the restored lab spare with its earlier diagnostic folders 
 **[Passed on the iBook G3](../CHANGELOG.md#191-plistroundtrip).** The [builder](s191/stage191.py) requires an XML build reference on the spare. Three children used the private 1.89 ICU and verified nonempty XML data, the parsed dictionary type and the build string from that dictionary. The [wrapper](s191/c.sh) required an exact build match. The [offline suite](s191/test_stage191.py) includes every single missing slot across the three 183-slot tables.
 
 Use the private package instructions on the lab machines. After G4 verification and safe ejection, boot the spare on the iBook. Source `/s191/c.sh` at the retained prompt and run `s191 c` once. Record the END or first STOP and any fault information. Leave the supervisor in place.
+
+### 1.92 through 1.99 · Property lists
+
+[PlistFile](s192/) reads the system plist by file URL. [PlistBytes](s193/) also compares its contents with a G4 reference. The later probes use that check as a control. [PlistArgs](s194/), [PlistFields](s195/) and [PlistWalk](s196/) cover strings, typed settings and dictionary callbacks. The s195 folder contains the 1.95A G4 compatibility fix. [PlistJob](s197/) and [PlistCombined](s198/) build up to a five-field sample. [PlistJobRoundTrip](s199/) verifies the same fields after XML serialization and parsing. See the [hardware log](../CHANGELOG.md#from-system-files-to-a-sample-job) for results and preparation stops.
+
+### 2.00 LaunchData
+
+**[Passed on the iBook G3](../CHANGELOG.md#200-launchdata).** The [builder](s200/stage200.py) checks the preceding probes and prepares three local tests. The [wrapper](s200/c.sh) runs the 1.93 file control before and after the dictionary, string and lookup tests. The lookup must recover the inserted object and the original label bytes. The sample stays in the diagnostic folder. No service manager is contacted.
+
+### 2.01 LaunchArray
+
+**G4 and iBook G3 pending.** The [builder](s201/stage201.py) checks the 2.00 programs and prepares an empty array, a one-element array and a three-element array from the private sample. Each insertion must increase the count. After clearing the conversion buffer, the probe compares the strings in order, including the final NUL. The sample arguments are never executed.
+
+The [host tests](s201/test_stage201.py) cover all 120 key orders, failed calls and corrupted bytes. Use the private package on the restored FireWire spare. After G4 verification and safe ejection, boot the spare on the G3. Source [the wrapper](s201/c.sh) with `source /s201/c.sh` and enter `s201 c` once. Expect the two build controls and three array checks to report 41 with matching markers and paths. Photograph the final summary or first stop.

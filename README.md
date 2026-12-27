@@ -4,13 +4,13 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[1.90 ICUBuild passed on the 800 MHz iBook G3](CHANGELOG.md#190-icubuild)**
+**[2.00 LaunchData passed on the 800 MHz iBook G3](CHANGELOG.md#200-launchdata)**
 
-CoreFoundation read `ProductBuildVersion` as `9L31b`. The G4 independently read the same value from the spare’s XML file. The original dictionary test that crashed in 1.85 completed with a private ICU copy. All five checks passed and the console stayed available.
+The iBook read the sample job’s `Label`, stored it in a local `launch_data` dictionary and retrieved the same string. Both system plist checks returned build `9L31b`, matching the G4 reference. All five checks passed and the shell returned.
 
-The [1.70 PID 1 trial](CHANGELOG.md#170-pid1trial) remains the last startup attempt. The iBook rebooted before a single-user prompt appeared. The later probes run under the restored Sahara supervisor.
+The probes ran with the root mounted read-only under the restored Sahara supervisor. No job was submitted. The [1.70 PID 1 trial](CHANGELOG.md#170-pid1trial) remains the last startup attempt. The iBook rebooted before a single-user prompt appeared.
 
-**[1.91 PlistRoundTrip passed on the iBook](diagnostics/README.md#191-plistroundtrip)**. The G3 converted the dictionary to XML in memory and read the same build string from the parsed copy.
+**[2.01 LaunchArray](diagnostics/README.md#201-launcharray) awaits G4 and G3 testing.** It checks whether the three `ProgramArguments` strings survive conversion to a local array in the original order.
 
 ## What runs on the iBook?
 
