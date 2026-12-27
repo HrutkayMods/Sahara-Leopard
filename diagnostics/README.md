@@ -710,3 +710,17 @@ The [G4 inventory](s171/) completed on the restored spare. The [hardware log](..
 The [G4 verifier](s190/stage190.py) checks the original probes and private copies, including the expected [1.89 ICU](s189/stage189.py) bytes. The [G3 wrapper](s190/c.sh) brackets three 1.85 children with two 1.84 UTF-8 controls. It compares the build string with a separately read XML reference when available. The [iBook result](../CHANGELOG.md#190-icubuild) includes a successful comparison.
 
 These stages require the restored lab spare with its earlier diagnostic folders intact. Keep the primary SSD disconnected. Host tests use temporary files, simulated children and synthetic images. The G4 checks local originals. Neither the software from the spare nor hardware reports are included here.
+
+### 1.91 PlistRoundTrip
+
+**[Passed on the iBook G3](../CHANGELOG.md#191-plistroundtrip).** The [builder](s191/stage191.py) requires an XML build reference on the spare. Three children used the private 1.89 ICU and verified nonempty XML data, the parsed dictionary type and the build string from that dictionary. The [wrapper](s191/c.sh) required an exact build match. The [offline suite](s191/test_stage191.py) includes every single missing slot across the three 183-slot tables.
+
+Use the private package instructions on the lab machines. After G4 verification and safe ejection, boot the spare on the iBook. Source `/s191/c.sh` at the retained prompt and run `s191 c` once. Record the END or first STOP and any fault information. Leave the supervisor in place.
+
+### 1.92 through 1.99 · Property lists
+
+[PlistFile](s192/) reads the system plist by file URL. [PlistBytes](s193/) also compares its contents with a G4 reference. The later probes use that check as a control. [PlistArgs](s194/), [PlistFields](s195/) and [PlistWalk](s196/) cover strings, typed settings and dictionary callbacks. The s195 folder contains the 1.95A G4 compatibility fix. [PlistJob](s197/) and [PlistCombined](s198/) build up to a five-field sample. [PlistJobRoundTrip](s199/) verifies the same fields after XML serialization and parsing. See the [hardware log](../CHANGELOG.md#from-system-files-to-a-sample-job) for results and preparation stops.
+
+### 2.00 LaunchData
+
+**[Passed on the iBook G3](../CHANGELOG.md#200-launchdata).** The [builder](s200/stage200.py) checks the preceding probes and prepares three local tests. The [wrapper](s200/c.sh) runs the 1.93 file control before and after the dictionary, string and lookup tests. The lookup must recover the inserted object and the original label bytes. The sample stays in the diagnostic folder. No service manager is contacted.

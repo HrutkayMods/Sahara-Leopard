@@ -2,6 +2,29 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 2.00 LaunchData
+
+**iBook G3 · Passed.** The [three launch data probes](diagnostics/s200/) created and freed an empty dictionary, copied the sample label into a string, then inserted and retrieved it under `Label`. The [wrapper](diagnostics/s200/c.sh) reported five matches. A, B, C, D and A2 each returned 41 with the expected marker and library paths. A and A2 both matched the G4 XML reference for build `9L31b`.
+
+The shell returned at PID 2 under the Sahara supervisor. The root remained read-only. This verifies local data conversion. Apple’s `launchd` did not receive the sample or run as PID 1 during this test.
+
+### From system files to a sample job
+
+| Version | Hardware result |
+| --- | --- |
+| [1.92 PlistFile](diagnostics/s192/) | The G4 first stopped because the expected spare was absent at its mount path. The 1.93 test notes record a subsequent five-probe iBook pass with build `9L31b`. |
+| [1.93 PlistBytes](diagnostics/s193/) | The iBook matched the G4’s file bytes and recovered the same build from the parsed data. |
+| [1.94 PlistArgs](diagnostics/s194/) | The two-element root and three UTF-8 strings in `ProgramArguments` matched. |
+| [1.95A PlistFields](diagnostics/s195/) | The original G4 builder stopped before installation because Python 2.5 lacks `tuple.index`. The revised builder uses a list. The G3 verified `RunAtLoad=true`, `KeepAlive=false` and `StartInterval=300`. |
+| [1.96 PlistWalk](diagnostics/s196/) | The dictionary callback visited three entries. Their keys and values matched. |
+| [1.97 PlistJob](diagnostics/s197/) | A two-key job preserved its label and arguments. |
+| [1.98 PlistCombined](diagnostics/s198/) | All five fields matched in one dictionary. |
+| [1.99 PlistJobRoundTrip](diagnostics/s199/) | Encoding and reparsing the sample as XML preserved all five fields. |
+
+## 1.91 PlistRoundTrip
+
+**iBook G3 · Passed.** The [new probes](diagnostics/s191/) serialized the version dictionary to nonempty XML in memory and parsed it into a dictionary. The build string recovered from that second dictionary was `9L31b`, matching the spare’s XML reference from the G4. All five checks returned 41 with matching markers and paths. The root stayed read-only and the shell returned. The 80 offline tests also passed. No service was started.
+
 ## 1.90 ICUBuild
 
 **iBook G3 · Passed.** The original [1.85 probes](diagnostics/s185/) ran with the [1.89 private ICU copy](diagnostics/s189/). The dictionary copy succeeded, the lookup returned a string and the UTF-8 result was `9L31b`. The [wrapper](diagnostics/s190/c.sh) reported `S190 G4 XML matched.` Both key controls and all three dictionary probes returned 41 with the expected markers and paths. The shell stayed at PID 2 under the restored supervisor with a read-only root.
