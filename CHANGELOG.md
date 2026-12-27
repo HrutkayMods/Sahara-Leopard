@@ -2,6 +2,39 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 2.20 ShellWait
+
+**iBook G3 · All five checks passed.** The [test](diagnostics/s220/) ran under the Sahara supervisor on a read-only root. Parent PID 9 waited for each child separately. Each child started as Bash with the name `-sh` and replaced itself with the private copy of `launchctl`.
+
+| Check | Observed result |
+| --- | --- |
+| A and A2 | Both controls returned 41, matched the library paths and reported build `9L31b`. |
+| B | Direct `bootstrap -s` printed the missing-session usage and returned 1. |
+| C | PID 10, parent 9, printed the same usage. The parent collected 1. |
+| D | PID 11, parent 9, printed help. The parent collected 0. |
+
+The prompt returned. The shell tests omitted a session name throughout. They leave the actual System startup path untested.
+
+### From help to shell return
+
+| Version | Result |
+| --- | --- |
+| [2.19 ShellReturn](diagnostics/s219/) | The child reported 1 for missing-session usage and passed it to the parent. A fresh child returned 0 for help. |
+| [2.18 BootstrapUsage](diagnostics/s218/) | Both `bootstrap` and `bootstrap -s` printed the expected usage and returned 1. |
+| [2.17 ShellChild](diagnostics/s217/) | Bash as `-sh` returned 17 on request and ran help successfully in a separate probe. |
+| [2.16A SystemPath](diagnostics/s216/) | G4 analysis identified the System comparison and the single-user fork and wait path. The revised optional display tolerates the end of the code section where 2.16 stopped. |
+| [2.15 BootstrapMap](diagnostics/s215/) | The G4 mapped both vector sites to a routine at `0x3e98`. Whether startup reaches them remains open. |
+| [2.14 CtlHelp](diagnostics/s214/) | On the iBook the private helper printed help and returned 0 between matching controls. |
+| [2.13 CtlPreflight](diagnostics/s213/) | The G4 found two vector patterns in the modeled bootstrap path and none in the modeled help path. |
+
+## 2.12 PID1Args
+
+**iBook G3 · All five arguments matched.** The [diagnostic child](diagnostics/s212/) reported parent PID 1 and recorded `/sbin/lctl.212 bootstrap -S System -s`. This confirms the four arguments after the executable name predicted by the [2.11 G4 check](diagnostics/s211/). The child held for a photograph. The subsequent G4 [recovery](diagnostics/s212/RECOVERY.txt) and status checks confirmed the supervisor was back in place.
+
+## 2.11 BootstrapArgs
+
+**G4 · Static prediction confirmed on the next boot trial.** The read-only check decoded the argument stores in the original PowerPC caller. The earlier three-word comparison could not match this five-word invocation.
+
 ## 2.10 PID1Trial
 
 **iBook G3 · Child reached, argument check mismatched.** The G4 verified the [trial](diagnostics/s210/) on the spare, including the saved supervisor and the original Apple executable. A private PowerPC copy used generic subtype 0 and redirected its one `/bin/launchctl` path to a standalone marker. These edits invalidate the copy’s signature. The stock helpers stayed in place.

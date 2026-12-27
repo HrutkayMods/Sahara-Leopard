@@ -10,9 +10,9 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [1.90 ICUBuild](CHANGELOG.md#190-icubuild) recovered the build string on the G3. The [file and plist tests](CHANGELOG.md#from-system-files-to-a-sample-job) verified the system file and a five-field sample job. [2.00 LaunchData](CHANGELOG.md#200-launchdata) preserved the label in a local dictionary.
 
-[2.01 through 2.08](CHANGELOG.md#local-launch-data-tests) exercised local data handling. [2.10](CHANGELOG.md#210-pid1trial) reached a diagnostic child under Apple’s launchd as PID 1. The exact bootstrap arguments remain open.
+[2.01 through 2.08](CHANGELOG.md#local-launch-data-tests) exercised local data handling. [2.10](CHANGELOG.md#210-pid1trial) reached a diagnostic child under Apple’s launchd as PID 1. [2.12](CHANGELOG.md#212-pid1args) confirmed the argument order and the G4 restored the supervisor.
 
-The G4 verified recovery of the spare. Compare the argument check with the original PowerPC caller and distinguish its predicted arguments from runtime evidence. Track the stock helper, single-user prompt and desktop separately. Both stock helpers failed the 1.78 child test. The failing process in 1.70 remains unidentified.
+[2.20 ShellWait](CHANGELOG.md#220-shellwait) verified two parent wait results under Sahara. Next, check whether a login shell reaching the end of a pipe preserves the last command’s status. Keep the probes separate from System startup until the stock shell compatibility issue and the later vector instruction path are understood. The failing process in 1.70 remains unidentified.
 
 ## From the console to a desktop
 

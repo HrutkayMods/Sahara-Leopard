@@ -1,0 +1,420 @@
+"""Offline only. Uses temporary directories and synthetic Mach-O records."""
+import struct,contextlib,io,os,subprocess,tempfile,unittest
+from pathlib import Path
+from unittest.mock import patch
+import startup211 as s
+
+HERE=Path(__file__).resolve().parent
+MOUNTS="root_device on / (hfs, local, read-only, journaled)\ndevfs on /dev (devfs, local)"
+VERS=tuple((2,0x110000+i,0x10000+i) for i in range(6))
+def entries():
+    names={(2,0,0):"_kCFBooleanTrue",(2,1,0):"_CFBooleanGetTypeID",
+           (2,1,1):"_CFGetTypeID",(2,1,2):"_CFBooleanGetValue",
+           (2,0,1):"__kCFSystemVersionBuildVersionKey",
+           (2,1,3):"_CFStringGetTypeID",(2,1,4):"_CFStringGetCString",
+           (2,1,5):"__CFCopySystemVersionDictionary",(2,1,6):"_CFDictionaryGetTypeID",
+           (2,1,7):"_CFDictionaryGetValue",(2,1,8):"_CFRelease",
+           (2,1,9):"_CFPropertyListCreateXMLData",(2,1,10):"_CFDataGetLength",
+           (2,1,11):"_CFPropertyListCreateFromXMLData",
+           (2,1,12):"_CFURLCreateFromFileSystemRepresentation",
+           (2,1,13):"_CFURLCreateDataAndPropertiesFromResource",
+           (2,1,14):"_CFDataGetTypeID",(2,1,15):"_CFDataGetBytePtr",
+           (2,1,16):"_CFArrayGetTypeID",(2,1,17):"_CFArrayGetCount",
+           (2,1,18):"_CFArrayGetValueAtIndex",
+           (2,1,19):"_CFNumberGetTypeID",(2,1,20):"_CFNumberGetValue",
+           (2,1,21):"_CFDictionaryApplyFunction"}
+    return [(names.get((i,lazy,j),"_test_%03d_%d_%03d"%(i,lazy,j)),i,lazy)
+            for i,row in enumerate(s.COUNTS,1) for lazy,n in enumerate(row) for j in range(n)]
+
+def fixture(paths=s.CTL,sub=10,items=None):
+    if items is None:items=entries()
+    table=s.request(14,s.LOADER)+b"".join(s.request(12,p,v) for p,v in zip(paths,VERS))
+    sym=b""
+    strings=b"\x00"
+    for name,provider,lazy in items:
+        sym+=s.struct.pack(">IBBHI",len(strings),1,0,provider*256+lazy,0)
+        strings+=name.encode()+b"\x00"
+    off=28+len(table)+104
+    table+=s.words(2,24,off,len(items),off+len(sym),len(strings))
+    table+=s.words(11,80,0,0,0,0,0,len(items),*([0]*12))
+    return s.words(0xfeedface,18,sub,2,len(paths)+3,len(table),0x85)+table+sym+strings
+
+
+# Stand-ins for the dependency lists in the G4 reports.
+EDGES=((1,2),(2,),(3,),(),(5,8,1,2),(9,10,11,1,2),(12,1,2),
+       (13,5,1,2),(1,2),(13,1,2),(11,13,1,2),(2,13,1),(1,2),(2,1),(1,2))
+def dylib(i):
+    deps=EDGES[i]
+    table=b"".join(s.request(0x8000001f if i==2 else 12,s.LIBS[j][0],VERS[0]) for j in deps)
+    if not table:table=s.words(0,8)
+    return s.words(0xfeedface,18,s.LIBS[i][2],6,max(1,len(deps)),len(table),0)+table
+def executable(requests,sub):
+    table=s.request(14,s.LOADER)+b"".join(s.request(12,p,VERS[0]) for p in requests)
+    return s.words(0xfeedface,18,sub,2,len(requests)+1,len(table),0x85)+table
+
+def mock_icu():
+    b=bytearray(dylib(9).ljust(0x4000,b"\0"))
+    for off,w in s.CONTEXT:b[off:off+4]=s.words(w)
+    return bytes(b)
+ORIG=s.candidate(mock_icu())
+TEST_HASH=s.digest(ORIG)
+with patch.object(s,"ICU_SHA",TEST_HASH):
+    NEW=s.scalar_copy(ORIG)
+XML=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,xml=True)) for name in s.XML_MODES)
+FILES=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,disk=True)) for name in s.FILE_MODES)
+SAMPLE=b'<plist version="1.0"><dict><key>ProductBuildVersion</key>\n<string>9Z123</string></dict></plist>'
+NEWFILES=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,sample=SAMPLE)) for name in s.DATA_MODES)
+ARGS=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,args=True)) for name in s.ARG_MODES)
+PRIOR_ARGS=(("args.plist",s.ARG_XML),)+ARGS
+FIELDS=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,fields=True)) for name in s.FIELD_MODES)
+PRIOR_FIELDS=(("fields.plist",s.FIELD_XML),)+FIELDS
+WALKS=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,walk=True)) for name in s.WALK_MODES)
+PRIOR_WALK=(("fields.plist",s.FIELD_XML),)+WALKS
+JOBS=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,job=True)) for name in s.JOB_MODES)
+PRIOR_JOB=(("job.plist",s.JOB_XML),)+JOBS
+COMBINED=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,combined=True)) for name in s.COMBINED_MODES)
+PRIOR_COMBINED=(("job.plist",s.COMBINED_XML),)+COMBINED
+CYCLES=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,cycle=True)) for name in s.CYCLE_MODES)
+PRIOR_CYCLE=(("job.plist",s.COMBINED_XML),)+CYCLES
+LAUNCH=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,bridge=True)) for name in s.LD_MODES)
+PRIOR_LAUNCH=(("job.plist",s.COMBINED_XML),)+LAUNCH
+ARRAYS=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,array_data=True)) for name in s.ARRAY_MODES)
+PRIOR_ARRAY=(("job.plist",s.COMBINED_XML),)+ARRAYS
+PAIRS=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,array_data=True)) for name in s.PAIR_MODES)
+PRIOR_PAIR=(("job.plist",s.COMBINED_XML),)+PAIRS
+SCALARS=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,bridge=True)) for name in s.SCALAR_MODES)
+PRIOR_SCALAR=(("job.plist",s.COMBINED_XML),)+SCALARS
+WHOLES=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,array_data=True)) for name in s.WHOLE_MODES)
+PRIOR_WHOLE=(("job.plist",s.COMBINED_XML),)+WHOLES
+COPIES=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,array_data=True)) for name in s.COPY_MODES)
+PRIOR_COPY=(("job.plist",s.COMBINED_XML),)+COPIES
+EDITS=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,array_data=True)) for name in s.EDIT_MODES)
+PRIOR_EDIT=(("job.plist",s.COMBINED_XML),)+EDITS
+ITERS=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,array_data=True)) for name in s.ITER_MODES)
+PRIOR_ITER=(("job.plist",s.COMBINED_XML),)+ITERS
+REMOVALS=tuple((name,s.slot_image(s.groups(fixture())[2],VERS,name,array_data=True)) for name in s.REMOVE_MODES)
+OUTPUT=s.reference("9Z123")+(("job.plist",s.COMBINED_XML),)+REMOVALS
+
+def lib(i):
+    if i<len(s.NAMES) and s.NAMES[i]==s.ICU:return mock_icu()
+    return dylib(next(k for k,row in enumerate(s.LIBS) if row[1]==s.PRIVATE[i][1]))
+OLD=tuple((name,s.candidate(lib(i))) for i,name in enumerate(s.NAMES))
+
+CONTROLS=tuple((key,s.slot_image(group,VERS)) for (key,n),group in zip(s.SETS,s.groups(fixture())))
+
+OLDER=tuple((mode,s.slot_image(s.groups(fixture())[2],VERS,mode,previous=True)) for mode in s.PREV_MODES)
+KEYS=tuple((mode,s.slot_image(s.groups(fixture())[2],VERS,mode,prior_key=True)) for mode in s.KEY_MODES)
+VALUES=tuple((mode,s.slot_image(s.groups(fixture())[2],VERS,mode,prior_value=True)) for mode in s.VALUE_MODES)
+IMAGES=tuple((mode,s.slot_image(s.groups(fixture())[2],VERS,mode)) for mode in s.MODES)
+
+class Disk(unittest.TestCase):
+    def test_buses(self):
+        self.assertEqual(s.external("Protocol: FireWire"),"FireWire")
+        self.assertRaises(s.Stop,s.external,"Protocol: FireWire\nInternal: Yes")
+        self.assertRaises(s.Stop,s.external,"Protocol: SATA")
+    def test_mount(self):
+        view="/dev/disk0s2 on / (hfs, local)\n/dev/disk2s2 on "+s.ROOT+" (hfs, local)"
+        self.assertEqual(s.identify(view,[]),"disk2s2")
+        for bad in (view.replace("disk2","disk0"),view+"\n"+view,view.replace("hfs","msdos")):
+            self.assertRaises(s.Stop,s.identify,bad,[])
+        self.assertRaises(s.Stop,s.identify,view,["SorbetG3-Test 1"])
+
+    def test_missing_mount(self):
+        self.assertRaises(s.Stop,s.identify,"/dev/disk0s2 on / (hfs, local)",[])
+    def test_mount_diagnostics(self):
+        view="/dev/disk0s2 on / (hfs, local)\n/dev/disk2s2 on "+s.ROOT
+        with self.assertRaisesRegex(s.Stop,"Similar volume"):
+            s.identify(view+" 1 (hfs, local)",["SorbetG3-Test 1"])
+        with self.assertRaisesRegex(s.Stop,"no exact mounted"):
+            s.identify("",["SorbetG3-Test"])
+        with self.assertRaisesRegex(s.Stop,"read-only"):
+            s.identify(view+" (hfs, local, read-only)",[])
+class Volume(unittest.TestCase):
+    def setUp(self):
+        from struct import pack
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root=Path(temp.name).resolve()
+        self.key=("disk2s2","FireWire",self.root.stat().st_dev,123)
+        pins=[]
+        for rel,h in s.PINS:
+            f=self.root/rel
+            f.parent.mkdir(exist_ok=True,parents=True)
+            data=pack(">9I",0xfeedface,18,0 if rel=="bin/bash" else 10,2,1,8,0,0,8)
+            if rel=="bin/launchctl":data=fixture()
+            for path,sub,req,n in s.PROGRAMS:
+                if rel==path and rel!="bin/launchctl":data=executable(req,sub)
+            if rel=="sbin/launchd":data=pack(">9I",0xfeedface,18,0,2,1,8,0,0,8)
+            for ix,row in enumerate(s.LIBS):
+                if rel==row[1]:data=dylib(ix)
+            for i,(leaf,source) in enumerate(s.PRIVATE):
+                if rel==source:data=lib(i)
+            f.write_bytes(data)
+            f.chmod(0o644 if rel.endswith("c.sh") else 0o755)
+            pins.append((rel,s.digest(data)))
+        for path,target in ((s.ZLIB,"libz.1.2.3.dylib"),(s.CXX,"libstdc++.6.0.4.dylib")):
+            (self.root/path).symlink_to(target)
+        for name,indices in s.PROBES:
+            f=self.root/"s180"/name
+            f.write_bytes(s.build(indices,VERS))
+            f.chmod(0o755)
+        for name,blob in CONTROLS:
+            f=self.root/"s182"/name
+            f.write_bytes(blob)
+            f.chmod(0o755)
+        for name,blob in OLDER:
+            f=self.root/"s183"/name
+            f.write_bytes(blob)
+            f.chmod(0o755)
+        for name,blob in KEYS:
+            f=self.root/"s184"/name
+            f.write_bytes(blob)
+            f.chmod(0o755)
+        for name,blob in VALUES:
+            f=self.root/"s185"/name
+            f.write_bytes(blob)
+            f.chmod(0o755)
+        for name,blob in IMAGES:
+            f=self.root/"s186"/name
+            f.write_bytes(blob)
+            f.chmod(0o755)
+        for name,blob in OLD:
+            f=self.root/"s181"/name
+            f.write_bytes(blob)
+            f.chmod(0o755)
+        for name,blob in XML:
+            f=self.root/"s191"/name
+            f.write_bytes(blob)
+            f.chmod(0o755)
+        for name,blob in FILES:
+            f=self.root/"s192"/name
+            f.write_bytes(blob)
+            f.chmod(0o755)
+        for name,blob in NEWFILES:
+            f=self.root/"s193"/name
+            f.write_bytes(blob)
+            f.chmod(0o755)
+        for name,blob in PRIOR_ARGS:
+            f=self.root/"s194"/name
+            f.write_bytes(blob)
+            f.chmod(0o755 if name in s.ARG_MODES else 0o644)
+        for name,blob in PRIOR_FIELDS:
+            f=self.root/"s195"/name
+            f.write_bytes(blob)
+            f.chmod(0o755 if name in s.FIELD_MODES else 0o644)
+        for name,blob in PRIOR_WALK:
+            f=self.root/"s196"/name
+            f.write_bytes(blob)
+            f.chmod(0o755 if name in s.WALK_MODES else 0o644)
+        for name,blob in PRIOR_JOB:
+            f=self.root/"s197"/name
+            f.write_bytes(blob)
+            f.chmod(0o755 if name in s.JOB_MODES else 0o644)
+        for name,blob in PRIOR_COMBINED:
+            f=self.root/"s198"/name
+            f.write_bytes(blob)
+            f.chmod(0o755 if name in s.COMBINED_MODES else 0o644)
+        for name,blob in PRIOR_CYCLE:
+            f=self.root/"s199"/name
+            f.write_bytes(blob)
+            f.chmod(0o755 if name in s.CYCLE_MODES else 0o644)
+        for name,blob in PRIOR_LAUNCH:
+            f=self.root/"s200"/name
+            f.write_bytes(blob)
+            f.chmod(0o755 if name in s.LD_MODES else 0o644)
+        for name,blob in PRIOR_ARRAY:
+            f=self.root/"s201"/name
+            f.write_bytes(blob)
+            f.chmod(0o755 if name in s.ARRAY_MODES else 0o644)
+        for name,blob in PRIOR_PAIR:
+            f=self.root/"s202"/name
+            f.write_bytes(blob)
+            f.chmod(0o755 if name in s.PAIR_MODES else 0o644)
+        for name,blob in PRIOR_SCALAR:
+            f=self.root/"s203"/name
+            f.write_bytes(blob)
+            f.chmod(0o755 if name in s.SCALAR_MODES else 0o644)
+        for name,blob in PRIOR_WHOLE:
+            f=self.root/"s204"/name
+            f.write_bytes(blob)
+            f.chmod(0o755 if name in s.WHOLE_MODES else 0o644)
+        for name,blob in PRIOR_COPY:
+            f=self.root/"s205"/name
+            f.write_bytes(blob)
+            f.chmod(0o755 if name in s.COPY_MODES else 0o644)
+        for name,blob in PRIOR_EDIT:
+            f=self.root/"s206"/name
+            f.write_bytes(blob)
+            f.chmod(0o755 if name in s.EDIT_MODES else 0o644)
+        for name,blob in PRIOR_ITER:
+            f=self.root/"s207"/name
+            f.write_bytes(blob)
+            f.chmod(0o755 if name in s.ITER_MODES else 0o644)
+        testicu=self.root/"s189"/s.ICU
+        testicu.write_bytes(NEW)
+        testicu.chmod(0o755)
+        self.plist=self.root/"System/Library/CoreServices/SystemVersion.plist"
+        self.plist.parent.mkdir(parents=True,exist_ok=True)
+        self.plist.write_bytes(SAMPLE)
+        for name,data in OUTPUT:
+            f=self.root/"s208"/name
+            f.write_bytes(data)
+            f.chmod(0o755 if name in s.REMOVE_MODES else 0o644)
+        libs=tuple((path,rel,sub,dict(pins)[rel]) for path,rel,sub,h in s.LIBS)
+        guard=patch.multiple(s,ICU_SHA=TEST_HASH,PINS=tuple(pins),ROOT=str(self.root),
+                             BUILD="9Z123",ICU209=s.digest(NEW),LIBS=libs,WRAPPER=dict(pins)["s208/c.sh"])
+        original=patch.object(s,"inspect_original",return_value="simulated initializer")
+        original.start()
+        self.addCleanup(original.stop)
+        disk=patch.object(s,"target",return_value=self.key)
+        disk.start()
+        self.addCleanup(disk.stop)
+        guard.start()
+        self.addCleanup(guard.stop)
+    def run_stage(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            s.review()
+        return out.getvalue()
+    def tree(self):
+        return {p:(s.stamp(p.lstat()),os.readlink(p) if p.is_symlink() else p.read_bytes() if p.is_file() else None)
+                for p in self.root.rglob("*")}
+    def test_full_readback(self):
+        before=self.tree()
+        out=self.run_stage()
+        self.assertEqual(before,self.tree())
+        for text in ("S211 BASELINE","S211 CHECK COMPLETE","6 direct, 13 distinct",
+                     "3 direct, 4 distinct","4 direct, 5 distinct","3 direct, 5 distinct",
+                     "bin/sh PPC32 subtype 10","bin/bash PPC32 subtype 0","/s189/libicucore.A.dylib"):
+            self.assertIn(text,out)
+        self.assertNotIn("/s181/libicucore.A.dylib",out)
+    def test_reject_every_pin_change(self):
+        for rel,h in s.PINS:
+            p=self.root/rel
+            data=p.read_bytes()
+            p.write_bytes(data+b"?")
+            with self.assertRaises(s.Stop,msg=rel):self.run_stage()
+            p.write_bytes(data)
+    def test_old_trial_and_new_collision(self):
+        for rel in s.ABSENT:
+            p=self.root/rel
+            p.symlink_to("missing")
+            with self.assertRaises(s.Stop,msg=rel):self.run_stage()
+            p.unlink()
+    def test_extra_supervisor_link(self):
+        (self.root/"other").hardlink_to(self.root/"sbin/launchd")
+        self.assertRaises(s.Stop,self.run_stage)
+    def test_library_shadow(self):
+        for rel in ("s189/libSystem.B.dylib","s181/libbsm.dylib","s79/libSystem.B.dylib"):
+            p=self.root/rel
+            p.write_bytes(b"unexpected")
+            self.assertRaises(s.Stop,self.run_stage)
+            p.unlink()
+    def test_wrong_icu(self):
+        (self.root/"s189"/s.ICU).write_bytes(ORIG)
+        self.assertRaises(s.Stop,self.run_stage)
+    def test_probe_damage(self):
+        for name,data in OUTPUT:
+            f=self.root/"s208"/name
+            f.write_bytes(data+b"x")
+            with self.assertRaises(s.Stop,msg=name):self.run_stage()
+            f.write_bytes(data)
+    def test_linked_probe(self):
+        f=self.root/"s208/drop"
+        f.rename(self.root/"moved")
+        f.symlink_to(self.root/"moved")
+        self.assertRaises(s.Stop,self.run_stage)
+    def test_unknown_file(self):
+        (self.root/"s208/more").touch()
+        self.assertRaises(s.Stop,self.run_stage)
+    def test_wrong_build(self):
+        with patch.object(s,"BUILD","unexpected"):
+            self.assertRaises(s.Stop,self.run_stage)
+    def test_changed_snapshot(self):
+        with patch.object(s,"snapshot",side_effect=[((("9Z123",),),(),(0,0,[])),None]):
+            self.assertRaises(s.Stop,self.run_stage)
+    def test_changed_target(self):
+        with patch.object(s,"target",side_effect=[self.key,("disk3s1",)+self.key[1:]]):
+            self.assertRaises(s.Stop,self.run_stage)
+    def test_nonexecutables(self):
+        for name in ["s208/drop","sbin/launchd","sbin/launchd.original","bin/launchctl","bin/sh","bin/bash"]:
+            p=self.root/name
+            p.chmod(0o644)
+            self.assertRaises(s.Stop,self.run_stage)
+            p.chmod(0o755)
+    def test_wrong_model(self):
+        with patch.object(s,"PROGRAMS",(("bin/bash",0,(s.NC,s.ICONV,s.SYSTEM),4),)):
+            self.assertRaises(s.Stop,self.run_stage)
+    def test_prior_damage(self):
+        for rel in ("s207/after","s206/nestededit","s193/file","s181/IOKit"):
+            p=self.root/rel
+            data=p.read_bytes()
+            p.write_bytes(b"x")
+            self.assertRaises(s.Stop,self.run_stage)
+            p.write_bytes(data)
+
+class Model(unittest.TestCase):
+    def test_cycle(self):
+        self.assertEqual(s.closure({"a":["b"],"b":["a"]},["a"]),["a","b"])
+    def test_missing(self):
+        self.assertRaises(s.Stop,s.closure,{"a":["b"]},["a"])
+    def test_dependency_kinds(self):
+        self.assertRaises(s.Stop,s.dependencies,[(12,b"a")],True)
+        self.assertRaises(s.Stop,s.dependencies,[(12,b"a"),(12,b"a")],False)
+        self.assertRaises(s.Stop,s.dependencies,[(0x80000018,b"a")],False)
+        self.assertEqual(s.dependencies([(0x8000001f,b"a")],False),["a"])
+    def test_bad_original(self):
+        for blob in (b"",fixture(),executable([s.BSM,s.GCC,s.SYSTEM],10)):
+            self.assertRaises(s.Stop,s.inspect_original,blob)
+    def test_no_install(self):
+        import ast
+        tree=ast.parse((HERE/"startup211.py").read_text())
+        for node in ast.walk(tree):
+            if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute):
+                if isinstance(node.func.value,ast.Name) and node.func.value.id=="os":
+                    self.assertNotIn(node.func.attr,("mkdir","rename","write","remove","unlink","link","symlink","chmod","chown","system"))
+                    if node.func.attr=="open":
+                        flags=ast.unparse(node.args[1])
+                        self.assertIn("O_RDONLY",flags)
+                        self.assertNotRegex(flags,"CREAT|WRONLY|RDWR|TRUNC")
+        shell=(HERE/"stage211.sh").read_text()
+        self.assertIn(s.digest((HERE/"startup211.py").read_bytes()),shell)
+        self.assertNotIn("/usr/bin/sudo",shell)
+        self.assertNotIn("/Volumes/SorbetG3-Test/",shell)
+    def test_no_arm(self):
+        with patch.object(s.sys,"argv",["startup211.py","arm"]),patch.object(s,"review") as review:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(s.main(),1)
+            review.assert_not_called()
+
+class Arguments(unittest.TestCase):
+    def fixture(self):
+        data=bytearray(152656)
+        def put(pc,w):struct.pack_into(">I",data,pc-4096,w)
+        for hi,lo,r,x,text in [(0x15b70,0x15b74,7,0x1c98c,b"System"),
+                (0x154ac,0x154b0,10,0x202cc,b"-s"),(0x154b8,0x154d0,2,0x202d0,b"/bin/launchctl"),
+                (0x154c4,0x154d4,9,0x202e0,b"bootstrap"),(0x154c8,0x154d8,11,0x202ec,b"-S")]:
+            put(hi,15<<26|r<<21|((x+32768)>>16))
+            put(lo,14<<26|r<<21|r<<16|(x&65535))
+            data[x-4096:x-4096+len(text)]=text
+        for pc,reg,off in ((0x154bc,10,72),(0x154c0,8,68),(0x154e4,2,56),
+                           (0x154ec,9,60),(0x154f0,11,64),(0x154f4,0,76)):
+            put(pc,36<<26|reg<<21|1<<16|off)
+        return data
+    def test_model(self):
+        raw=bytes(self.fixture())
+        with patch.object(s,"WINDOWS",()):
+            self.assertEqual(s.startup_words(raw),("/bin/launchctl","bootstrap","-S","System","-s"))
+            self.assertIn("Runtime argv unobserved",s.argument_report(raw))
+    def test_guard(self):
+        self.assertRaises(s.Stop,s.argument_report,bytes(self.fixture()))
+        self.assertIn("sbin/lctl.210",s.ABSENT)
+    def test_layout(self):
+        with patch.object(s,"WINDOWS",()):
+            for pc in (0x154bc,0x154c0,0x154e4,0x154ec,0x154f0,0x154f4,
+                       0x15b74,0x154b0,0x154d0,0x154d4,0x154d8,0x202ec,0x1c98c,0x202cc):
+                raw=self.fixture()
+                raw[pc-4096]^=1
+                self.assertRaises(s.Stop,s.argument_report,bytes(raw))
+
+if __name__=="__main__":
+    unittest.main()
