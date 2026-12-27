@@ -4,13 +4,13 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[2.10 · Apple’s launchd started a diagnostic child on the iBook G3](CHANGELOG.md#210-pid1trial)**
+**[2.20 · The iBook G3 collected both child exit statuses](CHANGELOG.md#220-shellwait)**
 
-On the 800 MHz iBook, a modified copy of Apple’s `launchd` ran as PID 1 and reached the path that normally starts `launchctl`. The diagnostic child confirmed its parent was PID 1. Its argument check reported a mismatch and it waited for a photograph as designed.
+On the 800 MHz iBook, one parent waited for two successive children. The first returned 1 after `launchctl` printed usage for a missing session. The second returned 0 for help. Both build checks matched `9L31b` and the Sahara prompt returned.
 
-This establishes progress beyond the initializer call seen in [1.70](CHANGELOG.md#170-pid1trial). The stock helper, a single-user prompt and a desktop remain unverified. After [manual recovery on the G4](diagnostics/s210/RECOVERY.txt), a separate status check confirmed the spare was back at baseline.
+Earlier, [2.12](CHANGELOG.md#212-pid1args) resolved the [2.10 argument mismatch](CHANGELOG.md#210-pid1trial). A diagnostic child of Apple’s modified `launchd` running as PID 1 recorded `bootstrap -S System -s` after the program name. The G4 restored the supervisor before the shell tests. A real System bootstrap, a single-user prompt from Apple’s startup sequence and a desktop remain unverified.
 
-[2.11 BootstrapArgs](diagnostics/README.md#211-bootstrapargs) checks the argument layout on the restored spare. G4 confirmation is pending.
+[2.21 ShellEOF](diagnostics/README.md#221-shelleof) is ready for hardware testing. It compares the status at shell exit with the result collected by the parent.
 
 ## What runs on the iBook?
 

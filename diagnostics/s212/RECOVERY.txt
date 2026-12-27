@@ -1,0 +1,45 @@
+Sahara Leopard 2.12 | PID1Args | Recovery
+=============================================================
+
+Keep this page and the intact folder on the G4. Keep the main SSD
+unplugged throughout. The switch persists across reboots. There is
+no automatic rollback. Do not proceed if the spare holds the only
+copy of any data, the G4 is unavailable, or you cannot select this
+specific spare for a single-user boot.
+
+RECOVERY FIRST  /  G4 INTERNAL STARTUP DISK
+--------------------------------------------
+After any boot attempt, power the G3 fully off before moving the HDD.
+Connect the same FireWire spare to the G4 as its only external disk.
+Cancel any prompt to repair or initialize it and stop if one appears.
+In a normal G4 Terminal run
+
+cd "$HOME/Desktop/Sahara-Leopard-2.12-PID1Args" && bash stage212.sh status
+
+Read the S212P STATUS line.
+
+  BASELINE        Sahara's original supervisor is active. No switch needed.
+  ARMED           The trial is installed. Restore below.
+  INTERRUPTED     A partial switch or cleanup was recognized. Restore below.
+  RESTORE_ONLY    A trial file is missing or unexpected. Restore below.
+  REVIEW          Leave the files alone and send the report. Do not boot.
+
+For ARMED, INTERRUPTED or RESTORE_ONLY, use the same Terminal window.
+
+bash stage212.sh restore
+
+Enter the G4 administrator password if prompted. Match the printed
+device identifier to the physical FireWire spare in Disk Utility.
+At Proceed? [y/N] type y only for that spare. Type n or press Return
+to cancel. Expect S212P RESTORED. Then verify with a separate command.
+
+bash stage212.sh status
+
+Expect S212P STATUS BASELINE. Send the restore and final status reports.
+The restore returns the saved supervisor. It can leave an unexpected
+file for review even after the supervisor is back. It cannot undo OS
+writes or repair damage to the filesystem.
+
+If status or restore stops, a command fails, or anything is unfamiliar,
+keep the spare on the G4 and send the Terminal output. Do not boot,
+delete, rename, change permissions or force a repair.

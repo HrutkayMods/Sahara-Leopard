@@ -1,6 +1,6 @@
 # Diagnostic source
 
-The lab uses a G4 booted from its own disk to prepare copies on a separate FireWire test volume. The shell diagnostics require a read-only root. The 1.70 and 2.10 PID 1 trials could write to the spare. The scripts here cover selected stages of that workflow. They cannot create the initial boot environment.
+The lab uses a G4 booted from its own disk to prepare copies on a separate FireWire test volume. The shell diagnostics require a read-only root. The 1.70, 2.10 and 2.12 PID 1 trials could write to the spare. The scripts here cover selected stages of that workflow. They cannot create the initial boot environment.
 
 ## G3 test folders
 
@@ -756,4 +756,20 @@ The [startup trial](s210/) uses a modified local copy of Apple’s launchd and a
 
 ### 2.11 BootstrapArgs
 
-The [read-only G4 check](s211/) requires the 2.10 trial files to be absent and the original supervisor restored. It verifies call sites and decodes the argument stores in the saved PowerPC image. Its output models one startup path. It cannot recover arguments from a previous boot.
+The [G4 decoder](s211/) predicts the argument list from the PowerPC caller on the restored spare. See the [runtime check](../CHANGELOG.md#212-pid1args) for the actual arguments.
+
+### 2.12 PID1Args
+
+The [trial](s212/) uses a diagnostic child to print the arguments received from PID 1. The switch persists until manual restoration. Review [recovery](s212/RECOVERY.txt) first. Use only a spare with a separate backup.
+
+### 2.13 through 2.16A
+
+[Preflight](s213/), [help](s214/), [the bootstrap map](s215/) and [the revised System path reader](s216/) separate the helper’s observed behavior from possible paths in the executable. Folder s216 holds revision A. The G4 readers inspect local files and the iBook test asks for help only.
+
+### 2.17 through 2.20
+
+[ShellChild](s217/), [BootstrapUsage](s218/), [ShellReturn](s219/) and [ShellWait](s220/) use the private helper with the Sahara supervisor still at PID 1. The expected usage status is 1 and the help status is 0. See the [wait results](../CHANGELOG.md#220-shellwait). A successful help or usage check establishes no service startup.
+
+### 2.21 ShellEOF
+
+[ShellEOF](s221/) keeps the shell alive while its child command runs. It compares the exit trap and the parent’s wait record. The hardware result is pending.
