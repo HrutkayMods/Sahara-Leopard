@@ -1,6 +1,6 @@
 # Diagnostic source
 
-The lab uses a G4 booted from its own disk to prepare copies on a separate FireWire test volume. The shell diagnostics require a read-only root. The 1.70 PID 1 trial could write to the spare. The scripts here cover selected stages of that workflow. They cannot create the initial boot environment.
+The lab uses a G4 booted from its own disk to prepare copies on a separate FireWire test volume. The shell diagnostics require a read-only root. The 1.70 and 2.10 PID 1 trials could write to the spare. The scripts here cover selected stages of that workflow. They cannot create the initial boot environment.
 
 ## G3 test folders
 
@@ -744,6 +744,16 @@ Use the private package instructions on the lab machines. After G4 verification 
 
 ### 2.01 LaunchArray
 
-**G4 and iBook G3 pending.** The [builder](s201/stage201.py) checks the 2.00 programs and prepares an empty array, a one-element array and a three-element array from the private sample. Each insertion must increase the count. After clearing the conversion buffer, the probe compares the strings in order, including the final NUL. The sample arguments are never executed.
+[2.01 through 2.08](../CHANGELOG.md#local-launch-data-tests) exercised local arrays, a nested job, typed settings, copies, edits, iteration and field removal. The 1.93 build check ran before and after the sample probes.
 
-The [host tests](s201/test_stage201.py) cover all 120 key orders, failed calls and corrupted bytes. Use the private package on the restored FireWire spare. After G4 verification and safe ejection, boot the spare on the G3. Source [the wrapper](s201/c.sh) with `source /s201/c.sh` and enter `s201 c` once. Expect the two build controls and three array checks to report 41 with matching markers and paths. Photograph the final summary or first stop.
+### 2.09 StartupPreflight
+
+The [G4 check](s209/) verified the restored supervisor and the reference inputs before the 2.10 trial. It only reads the spare.
+
+### 2.10 PID1Trial
+
+The [startup trial](s210/) uses a modified local copy of Apple’s launchd and a diagnostic child. See the [hardware result](../CHANGELOG.md#210-pid1trial) and [G4 recovery instructions](s210/RECOVERY.txt). Only use an expendable spare with an independent backup. The trial persists until restored. The child waits intentionally after reporting whether its arguments match.
+
+### 2.11 BootstrapArgs
+
+The [read-only G4 check](s211/) requires the 2.10 trial files to be absent and the original supervisor restored. It verifies call sites and decodes the argument stores in the saved PowerPC image. Its output models one startup path. It cannot recover arguments from a previous boot.

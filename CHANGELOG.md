@@ -2,9 +2,41 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
-## 2.01 LaunchArray
+## 2.11 BootstrapArgs
 
-**Offline checks passed · Hardware pending.** The [argument array tests](diagnostics/s201/) cover an empty array, one item and three items. The extracted package passed 152 host tests using simulated library calls and temporary files. No G4 staging or G3 result has been recorded for this version.
+**Offline review complete · G4 readback pending.** The [decoder](diagnostics/s211/) examined the saved PowerPC image. The PID 1 path with the single-user flag selected appears to construct `bootstrap -S System -s` after the executable name. That would fail the earlier three-word comparison. The hardware log contains no runtime argument list. The extracted package passed 28 host tests.
+
+## 2.10 PID1Trial
+
+**iBook G3 · Child reached, argument check mismatched.** The G4 verified the [trial](diagnostics/s210/) on the spare, including the saved supervisor and the original Apple executable. A private PowerPC copy used generic subtype 0 and redirected its one `/bin/launchctl` path to a standalone marker. These edits invalidate the copy’s signature. The stock helpers stayed in place.
+
+| G3 observation | What it establishes |
+| --- | --- |
+| A and B, then the kernel identified `launchd.s210` as PID 1 | The handoff reached the modified Apple image. |
+| The loader listed the private libraries and announced the initializer at `0x103e8` | The image reached the same call seen in 1.70. |
+| C reported the launchctl path and parent PID 1 | Apple’s launchd progressed far enough to start the diagnostic child. |
+| D reported other arguments, then HOLD | The test expected exactly three words including the program name, with `bootstrap` and `SingleUser` in the last two slots. It did not log the actual count or words. |
+
+The child waited deliberately. No stock bootstrap or shell was tested. The G4 reported `ARMED` on the FireWire spare. During [recovery](diagnostics/s210/RECOVERY.txt) it reported `RESTORED` and verified the original Sahara supervisor. A separate status check returned `S210P STATUS BASELINE`.
+
+## 2.09 StartupPreflight
+
+**G4 · Passed before 2.10.** The [read-only check](diagnostics/s209/) found the restored supervisor, clear trial paths and build `9L31b`. Both stock helpers still had subtype 10. The private library model alone cannot predict a successful boot.
+
+### Local launch data tests
+
+These tests ran under the Sahara supervisor. The sample stayed in memory and no job was submitted.
+
+| Version | iBook result |
+| --- | --- |
+| [2.01 LaunchArray](diagnostics/s201/) | Empty, single and three-element argument arrays passed. |
+| [2.02 LaunchJob](diagnostics/s202/) | The nested arguments survived either insertion order with the label. |
+| [2.03 LaunchSettings](diagnostics/s203/) | The 2.04 package records a five-probe pass for the flags and interval. |
+| [2.04 LaunchCombined](diagnostics/s204/) | Three, four and five fields passed together. |
+| [2.05 LaunchCopy](diagnostics/s205/) | The copied fields survived release of the original. |
+| [2.06 LaunchEdit](diagnostics/s206/) | Interval, flag and nested edits passed with the original isolated. |
+| [2.07 LaunchWalk](diagnostics/s207/) | All five pairs were visited, including on the surviving copy. |
+| [2.08 LaunchRemove](diagnostics/s208/) | Removal left four pairs and restoration returned the field. Both build controls matched. |
 
 ## 2.00 LaunchData
 
