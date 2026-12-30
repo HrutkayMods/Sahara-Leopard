@@ -4,9 +4,11 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[2.60 · All 17 shell checks passed on the iBook G3](CHANGELOG.md#260-shellhandoff)**
+**[3.0.0 · All 29 shell checks passed on the iBook G3](CHANGELOG.md#300-shellrelay)**
 
-On the 800 MHz iBook, each of three child shells replaced itself with a second Bash image. The process and parent IDs stayed the same across each replacement. The parent collected the expected statuses of 17, 1 and 0. Both build checks matched `9L31b` and the Sahara prompt returned. The root volume stayed read-only.
+On the 800 MHz iBook, a replacement shell handled a missing-session error from `launchctl` and then ran help successfully. It kept the same process and parent IDs. Both build checks matched `9L31b`, the root stayed read-only and the Sahara prompt returned.
+
+The G4 analysis traced a possible handoff to `/bin/sh` in the original code. The iBook tested that behavior with Bash under the Sahara supervisor.
 
 Earlier, [2.12](CHANGELOG.md#212-pid1args) resolved the [2.10 argument mismatch](CHANGELOG.md#210-pid1trial). A diagnostic child of Apple’s modified `launchd` running as PID 1 recorded `bootstrap -S System -s` after the program name. The G4 restored the supervisor before the shell tests. A real System bootstrap, a single-user prompt from Apple’s startup sequence and a desktop remain unverified.
 

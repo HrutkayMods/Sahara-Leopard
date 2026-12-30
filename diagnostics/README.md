@@ -775,4 +775,20 @@ The G4 reader models the code between 0x8094 and 0x8128 with synthetic fork and 
 
 [ShellHandoff](s260/) checks PID and parent continuity when a child replaces itself using exec. The replacement shell receives a fixed command. The G4 writes a short static analysis summary to the spare so the first iBook photo records the modeled paths alongside the live tests. See the [hardware results and model limits](../CHANGELOG.md#260-shellhandoff).
 
-These cumulative stages follow 2.30, 2.40 and 2.50 in order. Each adds its own directory on the prepared spare and leaves the boot files in place. The G3 checks run under the Sahara supervisor with the root mounted read-only.
+### 2.70 ShellInput
+
+[ShellInput](s270/) feeds fixed commands through a pipe after shell replacement. The parent checks PID continuity, helper output and wait status.
+
+### 2.80 CloneCheck
+
+[CloneCheck](s280/) checks the prepared volume against the prior scripts and G4 map. The iBook tests exercise environment, directory and mask inheritance.
+
+### 2.90 ShellPath
+
+[ShellPath](s290/) adds register tracing to the G4 model and checks argument and input handling on the iBook.
+
+### 3.0.0 ShellRelay
+
+[ShellRelay](s300/) checks the previous three maps and adds a second analysis of the instructions leading to the candidate shell call. The G3 combines input restoration and process inheritance with the build control, missing-session usage and help. See the [29 hardware checks](../CHANGELOG.md#300-shellrelay).
+
+Run the cumulative stages in order on the prepared spare. Each adds a separate directory and leaves the boot files in place. The G3 runs under the Sahara supervisor with the root mounted read-only. Photograph each PHOTO prompt and press Return to continue. Capture the final result after the shell prompt returns.

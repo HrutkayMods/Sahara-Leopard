@@ -2,6 +2,32 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 3.0.0 ShellRelay
+
+**29 of 29 checks matched on the 800 MHz iBook G3.** The [relay probes](diagnostics/s300/) combined the previous input, environment and process checks. Each child restored its input pipe and replaced itself with Bash running as `-sh`. The replacement verified the original PID, working directory, file creation mask and exported input before running a helper.
+
+| Probe | Replacement shell | PID / parent | Wait status |
+| --- | --- | --- | --- |
+| S297 | Read the system build | 136 / 134 | 41 |
+| S298 | Request bootstrap usage without a session | 142 / 140 | 1 |
+| S299 | Handle usage status 1 and then run help | 148 / 146 | 0 |
+
+The parent collected all three expected statuses. Both build controls matched `9L31b`. The root was read-only and the Sahara prompt returned.
+
+The G4 reported `chain=Y`. Within its caller graph, the sequence from `0x8dd8` through `0x8e90` had one entry and resolved the arguments for `execl("/bin/sh", "-sh", NULL)`. This static analysis assumes library calls return normally. The G3 probes used the working Bash image under the supervisor. Running stock `/bin/sh` and starting a System session remain open questions.
+
+## 2.90 ShellPath
+
+**26 of 26 matched.** The [G3 checks](diagnostics/s290/) verified the login shell name and argument count, consumption of one line before replacement, and restoration of the input pipe after redirection. The G4 model tracked register 28 across recognized calls and resolved the executable argument to `/bin/sh` on one path.
+
+## 2.80 CloneCheck
+
+**23 of 23 matched.** On the restored test SSD, [three child probes](diagnostics/s280/) verified the exported PID, working directory and file creation mask after replacement. Each returned zero. The preflight verified project files and the prior map. Its scope excludes disk health and whole-disk integrity.
+
+## 2.70 ShellInput
+
+**20 of 20 matched.** The [replacement shells](diagnostics/s270/) read commands from a pipe. The build control, missing-session usage and help returned 41, 1 and 0. The G4 identified `execl` and the login argument. The executable path was still unresolved at this checkpoint.
+
 ## 2.60 ShellHandoff
 
 **iBook G3 · 17 of 17 checks matched.** The [handoff test](diagnostics/s260/) replaced a child shell with a second Bash image in three cases. The shell and parent IDs matched across each replacement, and the loader checks passed for both images.
