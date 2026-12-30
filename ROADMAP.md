@@ -12,7 +12,7 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [2.01 through 2.08](CHANGELOG.md#local-launch-data-tests) exercised local data handling. [2.10](CHANGELOG.md#210-pid1trial) reached a diagnostic child under Apple’s launchd as PID 1. [2.12](CHANGELOG.md#212-pid1args) confirmed the argument order and the G4 restored the supervisor.
 
-[2.20 ShellWait](CHANGELOG.md#220-shellwait) verified two parent wait results under Sahara. [2.21](CHANGELOG.md#221-shelleof) matched shell EOF and wait results. [2.30](CHANGELOG.md#230-shellbatch) verified repeated recovery in one shell. Add photo stops to keep long console runs readable on the iBook. Keep the probes separate from System startup until the stock shell compatibility issue and the later vector instruction path are understood. The failing process in 1.70 remains unidentified.
+[2.20 ShellWait](CHANGELOG.md#220-shellwait) verified two parent wait results under Sahara. [2.21](CHANGELOG.md#221-shelleof) matched shell EOF and wait results. [2.30](CHANGELOG.md#230-shellbatch) verified repeated recovery in one shell. [2.40](CHANGELOG.md#240-photowait) added photo pauses and bounded retries. [2.50](CHANGELOG.md#250-shellbridge) checked fresh children after nonzero exits. [2.60](CHANGELOG.md#260-shellhandoff) verified PID continuity across shell replacement. Keep the probes separate from System startup until the stock shell compatibility issue and the later vector instruction path are understood. The failing process in 1.70 remains unidentified.
 
 ## From the console to a desktop
 

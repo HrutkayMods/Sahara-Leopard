@@ -2,6 +2,28 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 2.60 ShellHandoff
+
+**iBook G3 · 17 of 17 checks matched.** The [handoff test](diagnostics/s260/) replaced a child shell with a second Bash image in three cases. The shell and parent IDs matched across each replacement, and the loader checks passed for both images.
+
+| Check | Second shell | PID / parent | Wait status |
+| --- | --- | --- | --- |
+| S257 | Explicit exit | 20 / 18 | 17 |
+| S258 | Missing-session usage | 24 / 22 | 1 |
+| S259 | Help | 29 / 27 | 0 |
+
+The G4 summary displayed on the iBook identified one direct exec call at `0x8e90`. The model found caller paths to that site and to the zero-exit call without recognized vector instructions. Every modeled caller path from `0x3e98` to `0x3ed4` passed through `0x3eb8`. The model assumes calls return. Actual branch decisions remain unknown.
+
+Both build controls returned 41 and matched `9L31b`. The Sahara prompt returned with the supervisor still at PID 1. This run did not request a System session. The package passed 125 offline tests.
+
+## 2.50 ShellBridge
+
+**iBook G3 · 14 of 14 checks matched.** In [ShellBridge](diagnostics/s250/), the parent collected 17, 255 and 41 from the first child in three separate cases. In each case a fresh child ran help and returned 0. The earlier retry checks and both build controls passed. The package passed 117 offline tests.
+
+## 2.40 PhotoWait
+
+**iBook G3 · 11 of 11 checks matched.** The [photo pause](diagnostics/s240/) kept the first page visible until Return. Help succeeded with one child and skipped the retry. A usage error followed by help recovered with two children. Two usage errors reached the retry limit. The second page showed the final control and the returning shell prompt. The package passed 110 offline tests.
+
 ## 2.30 ShellBatch
 
 **iBook G3 · All eight checks matched.** The [cumulative diagnostic](diagnostics/s230/) ran on the 800 MHz iBook with the Sahara supervisor. The first lines scrolled out of the photograph. The final summary and returning prompt are visible.
