@@ -791,4 +791,16 @@ The G4 reader models the code between 0x8094 and 0x8128 with synthetic fork and 
 
 [ShellRelay](s300/) checks the previous three maps and adds a second analysis of the instructions leading to the candidate shell call. The G3 combines input restoration and process inheritance with the build control, missing-session usage and help. See the [29 hardware checks](../CHANGELOG.md#300-shellrelay).
 
+### 3.1.0 ShellGate
+
+[ShellGate](s310/) checks when a diagnostic shell may proceed to the build control after at most one retry.
+
+### 3.2.0 ShellParent
+
+[ShellParent](s320/) collects two child results under one parent. The G4 analysis checks which vector sites are required for a modeled return from `0x3e98`.
+
+### 3.3.0 ScalarCheck
+
+[ScalarCheck](s330/) examines the instructions between the two vector sites on the G4. The G3 uses only Bash data to compare modeled scalar stores with independent byte buffers. See the [hardware log](../CHANGELOG.md#330-scalarcheck).
+
 Run the cumulative stages in order on the prepared spare. Each adds a separate directory and leaves the boot files in place. The G3 runs under the Sahara supervisor with the root mounted read-only. Photograph each PHOTO prompt and press Return to continue. Capture the final result after the shell prompt returns.

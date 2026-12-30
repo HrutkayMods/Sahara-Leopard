@@ -2,6 +2,22 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 3.3.0 ScalarCheck
+
+**38 of 38 checks matched on the 800 MHz iBook G3.** The [three new checks](diagnostics/s330/) used Bash strings representing 64 bytes. For each offset from 16 through 47 the model rounded the address down to the start of a 16-byte block and cleared four words. The result matched the G4 reference, including the unchanged bytes on either side. Clearing adjacent blocks at offsets 31 and 32 also matched in both orders.
+
+The G4 analysis reported `straight=Y` and `integer-gap=Y` between `vxor` at `0x3eb8` and `stvx` at `0x3ed4`. The traced graph showed only sequential edges within this interval. Indirect entries can escape the model. The G3 did not execute a native substitute or start a System session.
+
+## 3.2.0 ShellParent
+
+**35 of 35 matched.** Each [pair of children](diagnostics/s320/) had distinct PIDs and the same parent. The collector resumed after waits of 1 then 0 and 41 then 0. It stopped at the two-child limit after 1 then 41.
+
+Every plain return in the G4 caller model from `0x3e98` required both vector sites. The graph assumes calls return and can include untaken branches.
+
+## 3.1.0 ShellGate
+
+**32 of 32 matched.** The [gate tests](diagnostics/s310/) ran the build control after an immediate zero or a retry that returned zero. Two consecutive usage errors skipped the control. Across all three milestones, both outer controls matched build `9L31b` and returned status 41. The root stayed read-only and the Sahara prompt returned.
+
 ## 3.0.0 ShellRelay
 
 **29 of 29 checks matched on the 800 MHz iBook G3.** The [relay probes](diagnostics/s300/) combined the previous input, environment and process checks. Each child restored its input pipe and replaced itself with Bash running as `-sh`. The replacement verified the original PID, working directory, file creation mask and exported input before running a helper.
