@@ -762,3 +762,17 @@ The [trial](s212/) uses a diagnostic child to print the arguments received from 
 The [cumulative package source](s230/) starts from the restored 2.21 spare. It includes [2.22](s222/) recovery, the 2.23 through 2.26 PowerPC branch model and the 2.27 through 2.29 shell sequences. The stage checks an existing 2.22 folder if present. No intermediate installation is needed.
 
 The G4 reader models the code between 0x8094 and 0x8128 with synthetic fork and wait results. It stops before executing the child or the zero-exit continuation. The G3 uses the existing private helper for help and missing-session usage. No session name is supplied. See [the eight results](../CHANGELOG.md#230-shellbatch).
+
+### 2.40 PhotoWait
+
+[PhotoWait](s240/) adds a pause after at most 46 diagnostic rows, including allowances for kernel messages. Photograph the screen and press Return to continue. The retry cases cover immediate success, recovery on a second child and the two-child limit. See the [hardware results](../CHANGELOG.md#240-photowait).
+
+### 2.50 ShellBridge
+
+[ShellBridge](s250/) compares each first child's exit status with the parent wait result, then runs help in a separate child. The three cases cover a small nonzero exit, the upper byte value and the build control. See the [hardware results](../CHANGELOG.md#250-shellbridge).
+
+### 2.60 ShellHandoff
+
+[ShellHandoff](s260/) checks PID and parent continuity when a child replaces itself using exec. The replacement shell receives a fixed command. The G4 writes a short static analysis summary to the spare so the first iBook photo records the modeled paths alongside the live tests. See the [hardware results and model limits](../CHANGELOG.md#260-shellhandoff).
+
+These cumulative stages follow 2.30, 2.40 and 2.50 in order. Each adds its own directory on the prepared spare and leaves the boot files in place. The G3 checks run under the Sahara supervisor with the root mounted read-only.
