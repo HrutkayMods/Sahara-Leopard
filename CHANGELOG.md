@@ -2,6 +2,26 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 2.30 ShellBatch
+
+**iBook G3 · All eight checks matched.** The [cumulative diagnostic](diagnostics/s230/) ran on the 800 MHz iBook with the Sahara supervisor. The first lines scrolled out of the photograph. The final summary and returning prompt are visible.
+
+| Check | Observed result |
+| --- | --- |
+| A and A2 | Both returned 41 with markers and paths verified. A2 reported build `9L31b` and matched the G4 XML reference. |
+| B | Direct `bootstrap -s` printed usage and returned 1 without a session name. |
+| C | Shell PID 11 reported 1 at EOF. Parent 9 collected 1. |
+| D | PID 14 resumed after status 1, ran help and finished with exit and wait both 0. |
+| 2.27 | Help followed by the missing session gave exit and wait 1. |
+| 2.28 | The shell handled the expected error and explicitly returned 0. |
+| 2.29 | Two consecutive usage and help pairs in PID 31 ended with exit and wait 0. |
+
+[2.22 ShellResume](diagnostics/s222/) passed 84 offline tests. Its recovery case ran on hardware as part of 2.30. Steps 2.23 through 2.26 model part of the PowerPC fork and wait path using supplied call results. The 2.30 package passed 99 offline tests. The separate G4 report has not been reviewed. These probes leave actual System bootstrap untested.
+
+## 2.21 ShellEOF
+
+**iBook G3 · All five checks matched.** The [test](diagnostics/s221/) compared the login shell's exit status with the parent's wait result. Under parent 9, PID 11 returned 1 for missing-session usage and PID 14 returned 0 for help. Both build checks matched `9L31b`. The shell prompt returned.
+
 ## 2.20 ShellWait
 
 **iBook G3 · All five checks passed.** The [test](diagnostics/s220/) ran under the Sahara supervisor on a read-only root. Parent PID 9 waited for each child separately. Each child started as Bash with the name `-sh` and replaced itself with the private copy of `launchctl`.
