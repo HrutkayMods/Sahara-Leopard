@@ -14,7 +14,9 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [2.20 ShellWait](CHANGELOG.md#220-shellwait) verified two parent wait results under Sahara. [2.21](CHANGELOG.md#221-shelleof) matched shell EOF and wait results. [2.30](CHANGELOG.md#230-shellbatch) verified repeated recovery in one shell. [2.40](CHANGELOG.md#240-photowait) added photo pauses and bounded retries. [2.50](CHANGELOG.md#250-shellbridge) checked fresh children after nonzero exits. [2.60](CHANGELOG.md#260-shellhandoff) verified PID continuity across shell replacement.
 
-[2.70](CHANGELOG.md#270-shellinput) through [3.0.0](CHANGELOG.md#300-shellrelay) verified pipe input, inherited state, restored input and error recovery across Bash replacement. The G4 model identified the arguments for a candidate stock shell call. Next, compare the working Bash route with the stock shell requirements and test the return to the waiting parent in isolation.
+[2.70](CHANGELOG.md#270-shellinput) through [3.0.0](CHANGELOG.md#300-shellrelay) verified pipe input, inherited state, restored input and error recovery across Bash replacement. The G4 model identified the arguments for a candidate stock shell call.
+
+[3.1.0](CHANGELOG.md#310-shellgate) and [3.2.0](CHANGELOG.md#320-shellparent) verified bounded retries and parent waits. [3.3.0](CHANGELOG.md#330-scalarcheck) compared a four-word model with byte references on the iBook. Next, establish how stack alignment and neighboring stores affect the proposed change. Track the vector register save state separately.
 
 Keep the probes separate from System startup until the stock shell compatibility issue and the later vector instruction path are understood. The failing process in 1.70 remains unidentified.
 

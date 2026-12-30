@@ -2,7 +2,9 @@
 
 ## Keeping hardware results and source in sync
 
-Test offline and run a cumulative hardware checkpoint every ten versions. Give each major version its own Git update. Publish at x.0.0, x.3.0 and x.6.0, then at the next major version. Normally build the following ten versions before publishing the preceding checkpoint. For 3.0.0, publish after hardware confirmation. Keep ZIP files private and distinguish actual hardware results from offline checks.
+Run a hardware checkpoint every ten versions. For routine G3 runs, keep the opening and closing build controls, the new checks and roughly ten recent checks in complete groups. Keep the 46-line photo pauses and allow a full run on demand. Repeat the full suite at each publication milestone and investigate any regression before proceeding.
+
+Publish at x.0.0, x.3.0 and x.6.0, then at the next major version. Confirm each milestone on hardware and prepare the following ten versions before publishing the confirmed checkpoint. Keep ZIP files private and distinguish actual hardware results from offline checks.
 
 Compare both branch tips with the last successful sync. Publish one update per affected branch and skip anything already present. If a sync is interrupted, resume only the missing steps.
 
