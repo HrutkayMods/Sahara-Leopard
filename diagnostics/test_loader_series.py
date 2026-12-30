@@ -6,7 +6,7 @@ import unittest
 
 def load_tests(loader, tests, pattern):
     root = Path(__file__).resolve().parent
-    for number in range(142, 222):
+    for number in list(range(142, 223)) + [230]:
         folder = root / ("s%d" % number)
         paths = sys.path[:]
         try:

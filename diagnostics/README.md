@@ -772,4 +772,10 @@ The [trial](s212/) uses a diagnostic child to print the arguments received from 
 
 ### 2.21 ShellEOF
 
-[ShellEOF](s221/) keeps the shell alive while its child command runs. It compares the exit trap and the parent’s wait record. The hardware result is pending.
+[ShellEOF](s221/) compared each shell's exit trap and the parent's wait record. [Both matched on the G3](../CHANGELOG.md#221-shelleof).
+
+### 2.30 ShellBatch
+
+The [cumulative package source](s230/) starts from the restored 2.21 spare. It includes [2.22](s222/) recovery, the 2.23 through 2.26 PowerPC branch model and the 2.27 through 2.29 shell sequences. The stage checks an existing 2.22 folder if present. No intermediate installation is needed.
+
+The G4 reader models the code between 0x8094 and 0x8128 with synthetic fork and wait results. It stops before executing the child or the zero-exit continuation. The G3 uses the existing private helper for help and missing-session usage. No session name is supplied. See [the eight results](../CHANGELOG.md#230-shellbatch).
