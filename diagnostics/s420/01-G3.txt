@@ -1,0 +1,40 @@
+Sahara Leopard 4.2.0 | iBook G3
+================================
+
+After S420 G4 READY, eject the SSD cleanly from the G4. Connect it
+to the powered-off iBook and boot offline to the usual SaharaG3#
+prompt. Leave the root read-only. Enter each command separately.
+Wait for the ready message before the second command.
+
+source /s420/c.sh
+s420 c
+
+At S420> only, type the two letters below and press Return once.
+
+ok
+
+The child should print logout. Job-control warnings can appear.
+The keyboard child now returns zero. The remaining checks run
+automatically. The waits should match this list.
+
+  S407 file control             41
+  S408 keyboard                  0
+  S409 parent resumed, read-only mounts unchanged OK
+  S417 restart after zero       41
+  S418 file EOF                  0
+  S419 restart after EOF         0
+
+Photograph the screen with the final control and returned prompt.
+
+S420 A2 status=41 marker=yes paths=yes
+S420 END. 14/14 recent and controls matched. Photograph this screen.
+SaharaG3#
+
+At STOP, photograph the screen. If the child stays at S420> after
+ok or shows S420 ERROR, take a photo and use Control-D once at that
+child prompt. Never type exit or use Control-D at SaharaG3#. If there
+is no prompt, stop and send a photo.
+
+At PHOTO, take a picture and press Return to continue or q and Return
+to stop. At SaharaG3#, s420 r replays the saved script output only.
+Kernel and direct console output appear only on the live run.

@@ -1,0 +1,35 @@
+Sahara Leopard 4.1.0 | iBook G3
+================================
+
+After S410 G4 READY, eject the SSD cleanly from the G4. Connect it
+to the powered-off iBook and boot offline to the usual SaharaG3#
+prompt. Keep the root read-only. Type the lines separately, waiting
+for the ready message before the second one.
+
+source /s410/c.sh
+s410 c
+
+S407 uses a file to check the child shell automatically. At the
+new S410> prompt only, type the two letters below and press Return.
+
+ok
+
+The child is a real shell. Enter only ok. Bash may print job-control
+warnings and logout. The parent handles the remaining checks.
+Expect the following lines with different child numbers.
+
+S407 interactive -sh pid=25 parent=2 wait=41 OK
+S408 interactive -sh pid=26 parent=2 wait=41 OK
+S409 parent resumed, read-only mounts unchanged OK
+S410 A2 status=41 marker=yes paths=yes
+S410 END. 14/14 recent and controls matched. Photograph this screen.
+SaharaG3#
+
+Photograph the ending and prompt or any STOP. If the child reports
+S410 ERROR or stays at S410> after ok, photograph it and use Control-D
+once at that child prompt. Never press Control-D or type exit at
+SaharaG3#. If no prompt is visible, photograph the screen and stop.
+
+Only at PHOTO, take a picture and press Return to continue or q and
+Return to stop. At SaharaG3#, s410 r replays stored script lines
+without repeating the test. It omits direct console and kernel output.

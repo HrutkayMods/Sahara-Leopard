@@ -827,3 +827,15 @@ Run the cumulative stages in order on the prepared spare. Each adds a separate d
 **This stage temporarily replaces the startup program and requires manual recovery from the G4.** It is for a backed-up, expendable 3.9.0 lab SSD only. The repository cannot prepare a disk from scratch. Read the [G4 preflight](s400/00-README.txt), [trial and recovery procedure](s400/01-TRIAL-AND-RESTORE.txt) and [design notes](s400/AUDIT.txt) before using the source. The package instructions assume the folder name `Sahara-Leopard-4.0.0-BootHandoff` on the G4 Desktop.
 
 There is no G3 shell command for 4.0.0. The expected end is a diagnostic HOLD. After the recorded iBook test the G4 verified the restored baseline. See the [hardware log](../CHANGELOG.md#400-boothandoff) for the observed result and limits.
+
+### 4.1.0 through 4.3.0
+
+These checks use the restored Sahara supervisor and the prepared 3.9.0 FireWire test volume. The G4 must have verified the restored baseline after any 4.0.0 startup trial. Keep the backup and recovery files. Leave earlier stages installed.
+
+| Stage | G4 Desktop folder | G3 shell commands in order |
+| --- | --- | --- |
+| [ConsoleShell](s410/00-README.txt) | `Sahara-Leopard-4.1.0-ConsoleShell` | `source /s410/c.sh` then `s410 c` |
+| [ShellReturn](s420/00-README.txt) | `Sahara-Leopard-4.2.0-ShellReturn` | `source /s420/c.sh` then `s420 c` |
+| [NativeRelay](s430/00-README.txt) | `Sahara-Leopard-4.3.0-NativeRelay` | `source /s430/c.sh` then `s430 c` |
+
+Work in order. Copy each complete stage folder to the internal G4 Desktop under the name shown. Follow its 00-README.txt and wait for G4 READY before moving the disk. The iBook uses the usual offline Sahara prompt. Follow 01-G3.txt and type `ok` once at the child prompt. Photograph the result and returned parent prompt. Each short run covers 14 checks. The G4 builds the native helper from source. [See the recorded hardware results](../CHANGELOG.md#430-nativerelay).

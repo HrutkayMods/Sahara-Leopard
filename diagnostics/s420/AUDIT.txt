@@ -1,0 +1,34 @@
+Sahara Leopard 4.2.0 | Scope and verification
+
+The iBook 4.1.0 photos show a 14/14 result. S407 and S408 were
+interactive Bash login shells, PIDs 22 and 23. Both returned 41 to
+PID 2. The second accepted keyboard input. The parent rechecked
+read-only mounts and returned to SaharaG3# on build 9L31b.
+
+4.2.0 runs under that same supervisor. The short run retains S377-379,
+S387-389 and two build controls. S407-409 now check the interactive
+shells with a zero keyboard exit. S417-419 test launching again,
+reaching EOF after a successful command and launching after EOF.
+Each Bash instance receives argv[0] of -sh with profiles and editing
+disabled. S408 inherits console input. The other four read the same
+three-byte input file. The parent captures standard output and leaves
+the keyboard child's prompt on standard error.
+
+Each child checks interactive POSIX login mode, the library path,
+parent PID and inherited umask. It sets an exported variable and changes
+its own umask. An EXIT trap prints a second record with the final status.
+S418 returns from ok and reads to end of file. The other children exit
+explicitly. The parent requires both records, the expected wait status
+and distinct PIDs. It checks the original umask, absence of the child
+variable, PID 2 under PID 1 and the read-only mount list after S408
+and S419. The optional s420 full suite runs 62 checks.
+
+The G4 verifies the package inputs and the previous installation
+against embedded SHA-256 values. Keep the volume idle during staging.
+An interruption can leave a partial /s420. Stop for review in that case.
+
+Host verification uses Bash, a pseudo-terminal, temporary disk fixtures
+and simulated loader records. Run python3 -B -m unittest discover in
+this folder for the included host tests. The G4 and iBook still need
+hardware validation. This experiment does not start the System session
+or run a shell from the modified launchd startup path.
