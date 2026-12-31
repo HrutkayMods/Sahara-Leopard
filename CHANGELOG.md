@@ -2,6 +2,24 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 3.6.0 FramePair
+
+**The iBook G3 passed 14 of 14 checks in short mode.** The [FramePair child](diagnostics/s360/) and the previous child both reported an entry stack pointer with remainder 12 modulo 16. S357 cleared bytes 64–79 and 80–83 relative to its frame. S358 rounded the first address down and cleared bytes 52–67 and 80–83. The 12 bytes at 68–79 kept their original values. S359 reversed the write order and verified the guards and stack restoration.
+
+Both build controls returned 41 with the expected marker and paths on build `9L31b`. The root stayed read-only and the Sahara prompt returned. The 47-check full run was exercised in offline simulation only. The four diagnostic suites added here passed 716 offline tests. Neither child measures the stack at the live vector instruction.
+
+## 3.5.1 EntryStack
+
+**14 of 14 matched.** [EntryStack](diagnostics/s351/) reported an entry remainder of 12. That value would trip the earlier alignment check. The separate word at offset 80, the aligned window and the rounded scalar stores at all 16 offsets passed with guards intact.
+
+## 3.5.0 ScalarProbe
+
+**Stopped with stack child status 47.** The [first native probe](diagnostics/s350/) stopped after S339. The console returned to the Sahara prompt without a final control. Status 47 alone did not identify the failing check. The subsequent probe measured its own stack separately.
+
+## 3.4.0 StackWindow
+
+**14 of 14 matched.** [StackWindow](diagnostics/s340/) modeled the 2,272-byte frame and the saved VRSAVE slot at offset 2,200. The aligned window cleared bytes 64–83. All 15 misaligned cases were detected. This stage also introduced the shorter hardware run with opening and closing controls.
+
 ## 3.3.0 ScalarCheck
 
 **38 of 38 checks matched on the 800 MHz iBook G3.** The [three new checks](diagnostics/s330/) used Bash strings representing 64 bytes. For each offset from 16 through 47 the model rounded the address down to the start of a 16-byte block and cleared four words. The result matched the G4 reference, including the unchanged bytes on either side. Clearing adjacent blocks at offsets 31 and 32 also matched in both orders.

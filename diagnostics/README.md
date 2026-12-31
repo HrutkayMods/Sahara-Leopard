@@ -820,4 +820,17 @@ The G4 reader models the code between 0x8094 and 0x8128 with synthetic fork and 
 
 [ScalarCheck](s330/) examines the instructions between the two vector sites on the G4. The G3 uses only Bash data to compare modeled scalar stores with independent byte buffers. See the [hardware log](../CHANGELOG.md#330-scalarcheck).
 
+### 3.4.0 through 3.6.0
+
+[StackWindow](s340/) models stack alignment and the separate word store. [ScalarProbe](s350/) introduces a standalone PPC32 child. Its first hardware run stopped with status 47. [EntryStack](s351/) measures its own entry offset and separates alignment from the store checks. Keep the earlier folders in place for verification.
+
+[FramePair](s360/) compares fixed and rounded addresses inside one frame with both store orders for the rounded case. The G4 generates this child from source and verifies earlier programs. The G3 short run covers 12 recent checks and two build controls. After staging on the prepared test disk, use the Sahara shell.
+
+```sh
+source /s360/c.sh
+s360 c
+```
+
+Use `s360 full` for the optional 47-check regression suite. See the [hardware results and limits](../CHANGELOG.md#360-framepair).
+
 Run the cumulative stages in order on the prepared spare. Each adds a separate directory and leaves the boot files in place. The G3 runs under the Sahara supervisor with the root mounted read-only. Photograph each PHOTO prompt and press Return to continue. Capture the final result after the shell prompt returns.
