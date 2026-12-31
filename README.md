@@ -4,13 +4,13 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[3.6.0 · FramePair passed 14 of 14 checks in short mode on the iBook G3](CHANGELOG.md#360-framepair)**
+**[4.0.0 · BootHandoff reached the single-user shell handoff on the iBook G3](CHANGELOG.md#400-boothandoff)**
 
-Two standalone PowerPC programs on the 800 MHz iBook measured an entry stack pointer 12 bytes past a 16-byte boundary. In the second program, rounding a store address down left a 12-byte gap before the next word. Both build controls matched `9L31b`, the root stayed read-only and the Sahara prompt returned.
+On the 800 MHz iBook, a modified copy of Apple’s `launchd` ran as PID 1. Its child verified all five arguments and started a private copy of `launchctl`. The console printed the single-user banner and reported a read-only root.
 
-These probes help evaluate scalar alternatives to a vector store. The stack alignment at the actual `launchctl` instruction remains unknown. The project has yet to test a replacement there or start a live System session.
+A diagnostic program in the shell’s place received `-sh` as its only argument and held the machine there. The G4 restored the Sahara supervisor and independently verified the baseline. An interactive prompt from this startup path, normal service startup and the desktop remain untested.
 
-Earlier, [2.12](CHANGELOG.md#212-pid1args) resolved the [2.10 argument mismatch](CHANGELOG.md#210-pid1trial). A diagnostic child of Apple’s modified `launchd` running as PID 1 recorded `bootstrap -S System -s` after the program name. The G4 restored the supervisor before the shell tests. A real System bootstrap, a single-user prompt from Apple’s startup sequence and a desktop remain unverified.
+Earlier, [2.12](CHANGELOG.md#212-pid1args) resolved the [2.10 argument mismatch](CHANGELOG.md#210-pid1trial). [3.7.0 through 3.9.0](CHANGELOG.md#390-recoverycheck) tested scalar stores, call frames and recovery before this boot. Read the [trial and recovery notes](diagnostics/s400/01-TRIAL-AND-RESTORE.txt) before studying the startup switch.
 
 ## What runs on the iBook?
 

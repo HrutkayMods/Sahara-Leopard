@@ -1,0 +1,70 @@
+Sahara Leopard 4.0.0  |  Scope and evidence
+
+The user's 3.9.0 iBook photo shows 14/14, 9L31b, A and A2 at 41,
+S387 recovery files OK, S388 five paths clear and S389 waits 1,0.
+The earlier 2.12 PID 1 experiment stopped at the argument check.
+The 4.0.0 target is the first single-user shell exec via a private
+launchctl. A login prompt, shell exit, service startup, vector return
+paths and the desktop remain outside this experiment.
+
+The package contains source and tests. The G4 builds private copies
+from the verified test volume. No Apple executable is shipped.
+The wrapper hashes the Python source before using it. Run it only
+from a trusted, freshly extracted package on a trusted G4. Keep the
+test disk idle and do not run concurrent operations on it.
+
+The check repeats the 3.9.0 source, map and backup checks. It verifies
+the G4 Desktop recovery file and /s390/supervisor.bin. Each altered
+program must reconstruct its pinned source hash when all named edits
+are reversed. The original launchd.original, /bin/sh, /bin/launchctl
+and /s214/launchctl remain unchanged. No signing settings change.
+Copies may fail to load or encounter unsupported instructions.
+
+Only arm changes the startup path. It links the current supervisor to
+/sbin/Sahara-400-saved-supervisor, writes verified private companions
+and atomically renames /sbin/Sahara-400-staging over /sbin/launchd.
+The set of file operations as a whole is not atomic. Restore renames
+the saved supervisor back first if the trial is active. Unexpected
+content prevents normal cleanup. No automatic rollback is provided.
+
+The static wrapper requires PID 1 and the single flag -s. The local
+/sbin/launchd.s400 is a thin PPC32 copy with subtype 0 and a redirected
+helper name. /sbin/lctl.400 requires PID 1 as parent and compares
+
+/sbin/lctl.400 bootstrap -S System -s
+
+On an exact match the launcher requests /s400/launchctl with the same
+four arguments and the private library search path used in 3.9.0.
+In that copy, /bin/sh at VA 0xb7d4 becomes /s400/h. The original
+fork, login_tty and execl call sites remain. The terminal marker
+checks argc, -sh and the argument terminator, reports and waits.
+It does not start a shell. An unexpected argument can still reach
+HOLD, so require F as well as E and HOLD.
+
+Six changed instructions target the existing sleep(1) at 0x811c.
+  8058  wrong single-user flag     conditional
+  809c  fork failure               conditional
+  80b4  waitpid returned           unconditional
+  8124  sleep returned             unconditional
+  8194  normal continuation        unconditional
+  8e94  execl returned             unconditional
+These limit the observed path. They cannot guarantee behavior of all
+OS code, indirect calls, exceptions or signals. The trial does not
+remount the root volume. Treat all startup activity as potentially
+write-capable. The static 3.9.0 report still describes the original
+control flow, including its normal zero-exit branch.
+
+Host verification
+  python3 -B -m unittest discover
+  bash -n stage400.sh
+
+47 tests cover emitted PPC32 console instructions with modeled Darwin
+calls, exact dispatch, short writes, negative argument cases, branch
+targets, reversible edits, backup validation and temporary-file switch
+and recovery including interrupted operations and unknown companions.
+Separately, LLVM decoded 936 emitted instructions across the three
+console images. The six original branch-site words were checked against
+the supplied G4 report. A synthetic 3.9.0 fixture passed the 4.0.0
+baseline review. None of this executes Leopard, a full G4 emulator,
+the complete private Apple programs or a physical G3 boot. The G4 check
+must verify the actual binaries and hardware testing is still pending.
