@@ -16,7 +16,9 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [2.70](CHANGELOG.md#270-shellinput) through [3.0.0](CHANGELOG.md#300-shellrelay) verified pipe input, inherited state, restored input and error recovery across Bash replacement. The G4 model identified the arguments for a candidate stock shell call.
 
-[3.1.0](CHANGELOG.md#310-shellgate) and [3.2.0](CHANGELOG.md#320-shellparent) verified bounded retries and parent waits. [3.3.0](CHANGELOG.md#330-scalarcheck) compared a four-word model with byte references on the iBook. Next, establish how stack alignment and neighboring stores affect the proposed change. Track the vector register save state separately.
+[3.1.0](CHANGELOG.md#310-shellgate) and [3.2.0](CHANGELOG.md#320-shellparent) verified bounded retries and parent waits. [3.3.0](CHANGELOG.md#330-scalarcheck) compared a four-word model with byte references on the iBook.
+
+[3.4.0](CHANGELOG.md#340-stackwindow) modeled the frame. After [3.5.0](CHANGELOG.md#350-scalarprobe) stopped, [3.5.1](CHANGELOG.md#351-entrystack) measured the entry alignment. [3.6.0](CHANGELOG.md#360-framepair) confirmed a 12-byte gap in the isolated rounded case. Next, check scalar stores and register preservation together. Review the vector register save state and verify recovery before the next major boot test planned for 4.0.0.
 
 Keep the probes separate from System startup until the stock shell compatibility issue and the later vector instruction path are understood. The failing process in 1.70 remains unidentified.
 
