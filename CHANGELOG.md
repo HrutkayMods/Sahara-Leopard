@@ -2,6 +2,27 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 4.3.0 NativeRelay
+
+**14 of 14 matched on the iBook G3.** The [PowerPC helper](diagnostics/s430/) required the single login argument observed during the 4.0.0 handoff. S427 rejected `sh` without the dash. S428 and S429 accepted `-sh`, recorded the helper PID and compared it with the PID reported by Bash after exec.
+
+| Input | PID before and after exec | Parent PID | Wait status |
+| --- | ---: | ---: | ---: |
+| File | 41 | 2 | 0 |
+| Keyboard | 45 | 2 | 0 |
+
+Typing `ok` produced a logout and returned control to PID 2. The mount list stayed unchanged with root read-only. Both build checks returned 41 on `9L31b`, and the Sahara prompt returned. The console reported job control unavailable. The restored supervisor remained PID 1 throughout. An interactive session from the 4.0.0 startup path remains untested.
+
+The three packages in this update passed 40 offline tests in total. Those tests use temporary files, simulated loader records, Bash and a PowerPC instruction model. The table records the separate iBook run.
+
+## 4.2.0 ShellReturn
+
+**14 of 14 matched.** [ShellReturn](diagnostics/s420/) received zero from keyboard PID 24. PID 2 started a new child that returned 41. The next shell reached file EOF and returned zero. Its successor also returned zero. Read-only mounts were unchanged.
+
+## 4.1.0 ConsoleShell
+
+**14 of 14 matched.** [ConsoleShell](diagnostics/s410/) launched interactive Bash login shells under PID 2. File input used PID 22 and keyboard input used PID 23. Both returned the expected 41. The parent resumed and verified the read-only mounts.
+
 ## 4.0.0 BootHandoff
 
 **The iBook G3 reached the login shell handoff during a single-user boot.** The [startup trial](diagnostics/s400/) used a modified PPC32 copy of Apple’s `launchd` as PID 1. The G4 verified the 3.9.0 recovery files and built the trial copies locally. The G3 photo records the following sequence.

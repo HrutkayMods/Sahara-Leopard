@@ -1,0 +1,37 @@
+Sahara Leopard 4.3.0 | iBook G3
+================================
+
+After S430 G4 READY, eject the SSD cleanly on the G4 and connect it
+to the powered-off iBook. Boot offline to the usual SaharaG3# prompt.
+Keep the root read-only. Enter the first command and wait for the
+ready message before entering the second.
+
+source /s430/c.sh
+s430 c
+
+S408 now uses a file. Wait for S429 and the actual S430> prompt.
+There may be job-control warnings. Only at S430> type the two
+letters below and press Return once.
+
+ok
+
+The child should print logout. The remaining checks run automatically.
+Photograph the final screen including the returned SaharaG3# prompt.
+The two PID numbers will vary. Each should stay the same across its
+own handoff and differ from the other run.
+
+S427 native helper rejected sh without the dash OK
+S428 file PPC to -sh same pid=... parent=2 wait=0 OK
+S429 keyboard PPC to -sh same pid=... parent=2 wait=0 OK
+S430 parent and read-only mounts verified after relay.
+S430 A2 status=41 marker=yes paths=yes
+S430 END. 14/14 recent and controls matched. Photograph this screen.
+SaharaG3#
+
+At PHOTO take a picture, then press Return to continue or q and
+Return to stop. At STOP photograph the screen and leave it there.
+If the child stays at S430> after ok or shows S430 ERROR, take a
+photo and press Control-D once at that child prompt. Never type exit
+or press Control-D at SaharaG3#. If there is no prompt, stop and send
+a photo. At SaharaG3# the command s430 r replays saved script output.
+Kernel and direct console messages appear only on the live run.

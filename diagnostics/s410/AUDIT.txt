@@ -1,0 +1,33 @@
+Sahara Leopard 4.1.0 | Scope and verification
+
+The 4.0.0 iBook photo shows a PID 1 parent, the five launch arguments,
+the private launchctl load, the single-user banner and the diagnostic
+receiving -sh. The G4 verified restoration and then reported BASELINE.
+That trial stopped before running an interactive login shell.
+
+This experiment uses the restored supervisor and the existing Bash at
+PID 2. It launches Bash twice with argv[0] set to -sh. Both children
+use interactive mode with editing and profiles disabled. The ENV file
+defines the ok function. Standard output goes to the parent for an
+exact marker check. Prompts and warnings from S408 go to the console.
+The first run reads input from a file. The second inherits console
+input. Both must report the right parent and distinct PIDs, enter
+login and POSIX mode, retain the library path and return 41. Status
+41 alone cannot pass. S409 checks the parent and rereads the mount list.
+
+Short mode runs S367-369, S377-379, S387-389 and S407-409 plus the
+two build controls. The optional s410 full runs 59 checks and also
+requires the interactive response. The rolling suite retains photo
+pauses with a 46-line budget. Kernel and interactive output can vary.
+
+The G4 repeats the 4.0.0 baseline review, including the 3.9.0 files.
+It verifies all three package files against embedded SHA-256 values
+before staging. Use a trusted package and keep the test volume idle.
+An interrupted install can leave a partial /s410. Stop for review.
+
+Offline checks use host Bash, simulated mounts, substituted loader
+paths, mock child records and a temporary filesystem. The host suite
+can be run with python3 -B -m unittest discover. This does not run
+Leopard, emulate a complete G4, or verify iBook console input.
+The live launchd path, stock /bin/sh, shell exit into System startup
+and the desktop remain outside this test.

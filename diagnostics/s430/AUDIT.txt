@@ -1,0 +1,38 @@
+Sahara Leopard 4.3.0 | Scope and verification
+
+The 4.2.0 iBook photo shows 14/14 on build 9L31b. PID 2 saw the
+keyboard shell return zero, launched another shell that returned 41,
+then observed file EOF and a fresh launch with status zero. The
+read-only mount check passed. The SaharaG3# prompt returned.
+
+4.3.0 uses the restored supervisor and the same PID 2 parent.
+The short run includes A and A2, S387-389, S407-409, S417-419 and
+S427-429. S408 uses file input so only S429 needs a keyboard response.
+The optional s430 full suite runs 65 checks.
+
+The G4 generates a standalone 32-bit PowerPC Mach-O helper in /s430.
+It checks for parent PID 2 and a single argument matching the -sh
+observed at the 4.0.0 handoff. S427 deliberately passes sh and
+requires the rejection marker and status 64. S428 supplies ok from
+the input file. S429 inherits keyboard input. For each valid run the
+helper prints its PID in hexadecimal, then calls execve for /bin/bash
+using a fixed environment and interactive login arguments. The shell
+checks POSIX login mode, the parent, library settings and absence of
+an exported test variable. The parent compares the helper PID with
+the shell PID and its EXIT record and requires status zero. A new
+launch must use a fresh PID. The parent checks its own umask, child
+variable isolation and the original read-only mount list again.
+
+Helper status 70 indicates a context or I/O check failed. Status 71
+indicates execve returned an error. Photograph any STOP before doing
+anything else.
+
+This test runs under the existing shell. It leaves PID 1, /bin/sh and
+the boot configuration alone. It does not start the System session.
+
+The included host tests cover staging and shell checks using fixtures
+and a stand-in for the helper, plus an instruction model for the
+generated PowerPC code. Run python3 -B -m unittest discover in this
+folder on a modern host. A separate pseudo-terminal exercise checked
+the keyboard prompt and return. G4 staging and native G3 execution
+still require hardware confirmation.
