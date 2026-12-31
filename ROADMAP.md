@@ -18,9 +18,9 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [3.1.0](CHANGELOG.md#310-shellgate) and [3.2.0](CHANGELOG.md#320-shellparent) verified bounded retries and parent waits. [3.3.0](CHANGELOG.md#330-scalarcheck) compared a four-word model with byte references on the iBook.
 
-[3.4.0](CHANGELOG.md#340-stackwindow) modeled the frame. After [3.5.0](CHANGELOG.md#350-scalarprobe) stopped, [3.5.1](CHANGELOG.md#351-entrystack) measured the entry alignment. [3.6.0](CHANGELOG.md#360-framepair) confirmed a 12-byte gap in the isolated rounded case. Next, check scalar stores and register preservation together. Review the vector register save state and verify recovery before the next major boot test planned for 4.0.0.
+[3.4.0](CHANGELOG.md#340-stackwindow) modeled the frame. After [3.5.0](CHANGELOG.md#350-scalarprobe) stopped, [3.5.1](CHANGELOG.md#351-entrystack) measured the entry alignment. [3.6.0](CHANGELOG.md#360-framepair) confirmed a 12-byte gap in the isolated rounded case. [3.7.0](CHANGELOG.md#370-scalarlane) and [3.8.0](CHANGELOG.md#380-callframe) checked the scalar sequence and call frame in isolated children. [3.9.0](CHANGELOG.md#390-recoverycheck) verified the recovery files.
 
-Keep the probes separate from System startup until the stock shell compatibility issue and the later vector instruction path are understood. The failing process in 1.70 remains unidentified.
+[4.0.0](CHANGELOG.md#400-boothandoff) reached the single-user banner and passed `-sh` to a diagnostic. The G4 restored the supervisor and verified the baseline. Next, verify real keyboard input and return to a waiting parent under that supervisor. Keep service startup separate until the shell and later vector paths have been tested. The failing process in 1.70 remains unidentified.
 
 ## From the console to a desktop
 

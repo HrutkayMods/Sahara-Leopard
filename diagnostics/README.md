@@ -833,4 +833,14 @@ s360 c
 
 Use `s360 full` for the optional 47-check regression suite. See the [hardware results and limits](../CHANGELOG.md#360-framepair).
 
+### 3.7.0 through 3.9.0
+
 Run the cumulative stages in order on the prepared spare. Each adds a separate directory and leaves the boot files in place. The G3 runs under the Sahara supervisor with the root mounted read-only. Photograph each PHOTO prompt and press Return to continue. Capture the final result after the shell prompt returns.
+
+[ScalarLane](s370/) and [CallFrame](s380/) exercise scalar stores and register restoration. [RecoveryCheck](s390/) adds a separate supervisor copy and checks the trial paths. Keep the private G4 recovery copy and a separate disk backup. The copy of the supervisor alone cannot recover a disk. The three short G3 runs each matched 14 checks.
+
+### 4.0.0 BootHandoff
+
+**This stage temporarily replaces the startup program and requires manual recovery from the G4.** It is for a backed-up, expendable 3.9.0 lab SSD only. The repository cannot prepare a disk from scratch. Read the [G4 preflight](s400/00-README.txt), [trial and recovery procedure](s400/01-TRIAL-AND-RESTORE.txt) and [design notes](s400/AUDIT.txt) before using the source. The package instructions assume the folder name `Sahara-Leopard-4.0.0-BootHandoff` on the G4 Desktop.
+
+There is no G3 shell command for 4.0.0. The expected end is a diagnostic HOLD. After the recorded iBook test the G4 verified the restored baseline. See the [hardware log](../CHANGELOG.md#400-boothandoff) for the observed result and limits.

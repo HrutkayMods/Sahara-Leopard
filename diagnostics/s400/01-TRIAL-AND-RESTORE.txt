@@ -1,0 +1,81 @@
+Sahara Leopard 4.0.0  |  Keep this page on the internal G4 disk
+
+RECOVERY FIRST
+
+After any trial, including a STOP, power the G3 fully off before
+moving the disk. Connect the same FireWire test SSD to the G4 running
+its internal Leopard system. If the SSD fails to mount or repair or
+initialization is offered, cancel and stop. Never force a mount.
+As the normal G4 user run
+
+cd "$HOME/Desktop/Sahara-Leopard-4.0.0-BootHandoff" && bash stage400.sh status
+
+Read S400P STATUS and verify the device in Disk Utility.
+
+  BASELINE       The known supervisor is active. Trial paths are clear.
+  ARMED          The trial remains installed. Restore now.
+  INTERRUPTED    The supervisor is active with trial files. Restore.
+  RESTORE_ONLY   Do not boot. Restore the supervisor now.
+  REVIEW / STOP  Leave the disk on the G4. Send the report.
+
+For ARMED, INTERRUPTED or RESTORE_ONLY, on the same G4 run
+
+cd "$HOME/Desktop/Sahara-Leopard-4.0.0-BootHandoff" && bash stage400.sh restore
+
+Verify the disk before y. Require S400P RESTORED or BASELINE,
+a successful command and a separate status showing BASELINE.
+
+bash stage400.sh status
+
+Send the restore and final status reports. If anything fails, leave
+the disk on the G4. Even after returning the supervisor the tool may
+stop on unexpected files. Do not delete, rename or repair them.
+Restore needs the saved supervisor on the SSD. It never guesses which
+file to use or automatically writes the Desktop backup. It cannot undo
+filesystem changes made during a boot.
+
+OPTIONAL SWITCH AFTER REVIEWING THE CHECK REPORT
+
+Only use an expendable, independently backed-up test SSD. Keep the G4
+available on power. Disconnect other external drives. If the test SSD
+is your only working copy or you cannot reliably select it and restore
+from the G4, stop here. The switch persists even after power-off.
+
+cd "$HOME/Desktop/Sahara-Leopard-4.0.0-BootHandoff" && bash stage400.sh arm
+
+Enter the admin password if asked. Verify the partition and connection
+in Disk Utility. Press Return to cancel or answer y for the test disk.
+The first STATUS describes the disk before the change. Wait for
+S400P ARMED and a successful command. Then check independently.
+
+bash stage400.sh status
+
+Require S400P STATUS ARMED and no errors. At any failure skip the
+boot and use RECOVERY FIRST. Keep every report.
+
+ONE G3 BOOT
+
+Eject the SSD cleanly. With the G3 off, connect only that test drive.
+Disconnect networking. Select the test SSD as in the earlier PID 1
+trial and request single-user startup with Command-S. Do not change
+saved firmware settings. Record video from startup. No keypress is
+needed at HOLD. No shell commands, exit or read-write remount.
+
+Watch for the following S400P lines. Loader output may scroll quickly.
+
+  A    The console wrapper is PID 1.
+  B    It requested the private launchd with -s.
+  C    The diagnostic launcher ran with parent PID 1.
+  D    All five words matched. Private launchctl is about to run.
+  E    The diagnostic process at the shell path started.
+  F    It received the single login argument -sh.
+  HOLD Photograph the final screen. No prompt is expected.
+
+Capture E, F and HOLD together. A HOLD without F is incomplete.
+Record any STOP, prompt, panic, restart or last readable loader lines.
+Report the last marker seen. Never type into a prompt during this test.
+The child has no interactive shutdown command. After recording, use
+normal shutdown if available. If stalled at HOLD or hung, hold the
+G3 power button until off. A forced power-off risks data loss. Never
+unplug a running disk. Prevent a second boot. Follow RECOVERY FIRST
+immediately, regardless of outcome.

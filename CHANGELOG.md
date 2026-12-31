@@ -2,6 +2,30 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 4.0.0 BootHandoff
+
+**The iBook G3 reached the login shell handoff during a single-user boot.** The [startup trial](diagnostics/s400/) used a modified PPC32 copy of Apple’s `launchd` as PID 1. The G4 verified the 3.9.0 recovery files and built the trial copies locally. The G3 photo records the following sequence.
+
+- C and D reported parent PID 1 and matched all five arguments, `/sbin/lctl.400 bootstrap -S System -s`.
+- The loader reported `/s400/launchctl` and the console printed the single-user banner. The root device was read-only and fsck had not run.
+- E and F showed that the diagnostic at `/s400/h` received exactly one argument, `-sh`. It entered the planned HOLD.
+
+The G4 then reported RESTORED. A separate status check returned BASELINE. This verifies the supervisor and trial path checks. The handoff stopped before an interactive shell, shell exit, normal System service startup or a desktop. The [trial instructions](diagnostics/s400/01-TRIAL-AND-RESTORE.txt) cover manual recovery. The published files contain source and tests. Generated system images and recovery files stay private.
+
+The four stages in this update passed 645 offline tests, including 47 for the startup experiment. These cover modeled PowerPC instructions, branch targets, argument matching and recovery from interrupted switches on temporary files.
+
+## 3.9.0 RecoveryCheck
+
+**14 of 14 matched on the iBook.** [RecoveryCheck](diagnostics/s390/) checked the supervisor, saved original and separate recovery file. Five trial paths were clear. Two children returned 1 then 0 and the parent resumed. Both build controls returned 41 on `9L31b`.
+
+## 3.8.0 CallFrame
+
+**14 of 14 matched on the iBook.** [CallFrame](diagnostics/s380/) measured a 2,272-byte frame with a shadow slot at 2,200. The rounded stores, tail, guards and r28 passed. The return restored the link register, r15 through r31, shadow value and stack pointer. This child modeled the register save slot in ordinary memory.
+
+## 3.7.0 ScalarLane
+
+**14 of 14 matched on the iBook.** [ScalarLane](diagnostics/s370/) exercised integer operations and the scalar stores together. With a stack pointer remainder of 12 modulo 16, bytes 52–67 and 80–83 were cleared with the 12-byte gap intact. Register, condition and stack checks passed. This measured the standalone child’s alignment.
+
 ## 3.6.0 FramePair
 
 **The iBook G3 passed 14 of 14 checks in short mode.** The [FramePair child](diagnostics/s360/) and the previous child both reported an entry stack pointer with remainder 12 modulo 16. S357 cleared bytes 64–79 and 80–83 relative to its frame. S358 rounded the first address down and cleared bytes 52–67 and 80–83. The 12 bytes at 68–79 kept their original values. S359 reversed the write order and verified the guards and stack restoration.
