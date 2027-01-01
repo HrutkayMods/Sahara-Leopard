@@ -4,15 +4,23 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[8.5.0 · Two successive logins accepted keyboard input on the iBook G3](CHANGELOG.md#850-twokeys)**
+**[9.0.0 · The iBook reached a single-user shell and rebooted after logout](CHANGELOG.md#900-boottrace)**
 
-The iBook passed 14/14 checks under the restored Sahara supervisor. After the first shell accepted `ok` and logged out, the same parent waited three seconds and started a fresh login shell. It accepted `go` on the same terminal. The parent verified exits 46 and 47, returned 85 and left the root read-only.
-
-During [5.0.0](CHANGELOG.md#500-bootconsole), the single-user shell accepted keyboard input and logged out. The iBook then restarted unexpectedly. We still need to establish whether the startup parent reached its wait loop. General command entry, job control, normal service startup and a desktop remain unverified.
-
-The [hardware log](CHANGELOG.md) covers results through 8.5.0. The [offline PowerPC model](diagnostics/loop700.py) and [instruction tests](diagnostics/test_loop700.py) cover both child waits, the bounded hold and the second executable handoff. The [published console diagnostics](diagnostics/README.md#410-through-430) cover builds through 4.3.0.
+The shell accepted `ok`. About three seconds after logout the iBook began syncing disks, then displayed `MACH Reboot`. The expected hold failed. The recording does not establish which process triggered the reboot.
 
 ## What runs on the iBook?
+
+The 800 MHz iBook G3 runs Leopard build `9L31b` from a FireWire test disk. We have tested two ways to reach a console with the root volume mounted read-only.
+
+| Startup path | What worked on the iBook | Where it stopped |
+| --- | --- | --- |
+| Sahara supervisor at PID 1 | In [8.5.0](CHANGELOG.md#850-twokeys) two successive login shells accepted different keyboard replies. In [8.7.5](CHANGELOG.md#875-waittrace) the parent collected the right child with exit 46, slept three times and returned to the console. | These tests use fixed replies and run under the recovery supervisor. |
+| Modified Apple launchd at PID 1 | Both [5.0.0](CHANGELOG.md#500-bootconsole) and [9.0.0](CHANGELOG.md#900-boottrace) reached a keyboard-controlled single-user shell. In 9.0.0, launchctl at PID 2 reported fork PID 3, matching the shell. | Both attempts restarted after logout. The startup parent’s wait result remains unknown. |
+
+General command entry, job control, normal service startup, the graphical login window and the Leopard desktop remain unverified.
+
+<details>
+<summary>Earlier queue and handler tests through 0.80</summary>
 
 In the earlier tests below, the Sahara supervisor stays at PID 1. Each of these tests replaces the diagnostic shell with a guarded copy of `launchd` at PID 2 for one boot. The root volume stays read-only and service callbacks stay disabled.
 
@@ -26,9 +34,11 @@ In the earlier tests below, the Sahara supervisor stays at PID 1. Each of these 
 - **[0.70-QueueIsolation](diagnostics/README.md#070-queueisolation)** verified queue depth and membership around port removal and direct receipt.
 - **[0.80-ChildStatus](diagnostics/README.md#080-childstatus)** checked both Bash child results before replacing the shell with the verified diagnostic.
 
+</details>
+
 ## Explore the source
 
-The [console comparison](diagnostics/README.md#140-consolecompare), [handoff](diagnostics/README.md#130-consolehandoff) and [guarded checkpoints](diagnostics/README.md#private-queue-checkpoints) answer different questions. The hardware log separates iBook results from G4 preparation and offline checks.
+The [offline PowerPC model](diagnostics/loop700.py) and [instruction tests](diagnostics/test_loop700.py) cover the supervised keyboard parents through 8.5.0. The [console comparison](diagnostics/README.md#140-consolecompare), [handoff](diagnostics/README.md#130-consolehandoff) and [guarded checkpoints](diagnostics/README.md#private-queue-checkpoints) answer different questions. The hardware log separates iBook results from G4 preparation and offline checks.
 
 | Area | What you'll find |
 | --- | --- |

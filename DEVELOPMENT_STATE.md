@@ -4,10 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **8.5.0 TwoKeys passed 14/14 on the 800 MHz iBook G3.** The [hardware log](CHANGELOG.md#850-twokeys) covers this run and 8.2.5.
-- Private package `Sahara-Leopard-8.5.0-TwoKeys.zip` SHA-256 `f8bb333346b5ec056aa7d0984e5601278eaaa90cc8c3f105718b057204a18743`. Recover this ZIP or a newer private checkpoint before changing the installer. The private suite passed 377 offline tests. The [public model](diagnostics/loop700.py) has 105 instruction tests.
-- G4 staging used `bash stage850.sh`. The G3 commands were `source /s850/c.sh` and `s850 c`. Parent 11 collected shell 12 (ok, exit 46), completed three sleeps and collected shell 13 (go, exit 47). Both showed tty=111. The parent returned 85 and the prompt returned with root read-only. Preserve the recovery folder, supervisor and earlier stages. No startup trial is armed.
-- Rehearse the startup parent’s wait and hold markers under supervision in 8.7.5. The [9.0.0 boot test](ROADMAP.md#900-single-user-boot-test) is planned. Publish the next milestone after hardware confirmation.
+- **9.0.0 BootTrace reached the keyboard shell and rebooted after logout.** The [hardware log](CHANGELOG.md#900-boottrace) covers this attempt and the 8.7.5 supervised pass. Recovery is unconfirmed. Treat the test SSD as switched until the matching G4 recovery procedure and a fresh status check establish BASELINE.
+- Private package `Sahara-Leopard-9.0.0-BootTrace.zip` SHA-256 `51b720507283288143a27999d7f5192cc63338f1d71d64377ecdfce610074c17`. Keep its recovery tools and the G4 Desktop backup. The suite passed 107 host tests. Last supervised pass was 8.7.5 WaitTrace, 14/14 on hardware and 402 offline tests.
+- The preflight verified 328 references. The iBook showed S901 fork PID 3 and a matching shell under PID 2. Disk syncing began about three seconds after logout. Neither parent result line appeared. No further boot until recovery is verified.
+- Next target is a read-only G4 comparison of console handling and the launchd reboot path. Keep any hypotheses separate from observed results.
 
 ## Project purpose and test architecture
 
@@ -17,8 +17,7 @@ The standalone Sahara console supervisor currently provides the known recovery b
 
 ## Open issues / next direction
 
-- 5.0.0 startup reached the single-user Bash keyboard check but restarted unexpectedly after logout. 8.0.0 verified a second supervised Bash after the bounded hold. The live startup parent's post-logout execution remains unobserved. Do not claim the restart has been resolved.
-- Establish whether the startup parent reaches its own wait and hold path before attempting ordinary service startup.
+- Both 5.0.0 and 9.0.0 rebooted after logout. Establish whether the startup parent can still report after console setup and whether PID 1 entered an error path before attempting normal services.
 - The cause of the 1.70 PID 1 trial reboot remains unidentified. General command entry, job control, native service startup, login and graphical desktop remain unverified.
 - Keep root read-only and service callbacks disabled for diagnostic runs; keep a recoverable G4 baseline and verify restoration after startup trials. Retain regression checks and do not sacrifice a working system for an experiment.
 - Later work: isolated service startup and writable-filesystem requirements, login and graphics; only then broader G3/Old World ROM and PCI-only hardware research.

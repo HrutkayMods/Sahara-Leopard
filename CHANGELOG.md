@@ -2,6 +2,27 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 9.0.0 BootTrace
+
+**The single-user keyboard check worked. The post-logout hold failed.** The G4 preflight verified the recovery copy twice, reviewed 328 references and located the 524-byte parent trace at `0x1740`. It reported BASELINE before arming. That check describes the disk before the boot attempt.
+
+On the 800 MHz iBook G3, the startup handoff matched all five arguments. S901 reported fork PID 3. The root was read-only. The helper and Bash both reported PID 3, with parent 2 and terminal flags 111. The shell accepted `ok`, printed its own confirmation and logged out.
+
+| Approximate time in the recording | Visible event |
+| --- | --- |
+| 0.20 s | Shell confirmation and logout |
+| 3.20 s | Disk syncing and process termination |
+| 3.83 s | Continuing |
+| 3.90 s | MACH Reboot |
+
+The shell message mentions S902 and S903 as instructions. Neither the separate `S902 rc46` nor `S903 sleep 3/3` line appeared. The video confirms a reboot sequence. It cannot establish whether the wait returned, which status it collected, whether the parent could still print, or who requested the reboot. The three-second interval alone cannot confirm three sleeps.
+
+The private package passed 107 offline tests. Hardware recovery requires a separate post-restore G4 status report.
+
+## 8.7.5 WaitTrace
+
+**14/14 matched under the restored supervisor.** Parent 11 reported child 12 before the prompt and again after logout with exit 46. All three sleeps and the guard check passed. The parent returned 87. The read-only mounts, restart and EOF controls matched and `SaharaG3#` returned. The private suite passed 402 offline tests.
+
 ## 8.5.0 TwoKeys
 
 **14/14 matched on the 800 MHz iBook G3.** The fixed-child control returned 60. Under the restored supervisor, parent 11 started shell 12 with terminal flags 111. It accepted `ok` and logged out. S847 confirmed the PID, exit 46 and three completed sleeps. The second interactive login reported PID 13, parent 11 and terminal flags 111. It accepted `go` and logged out. S848 confirmed exit 47. The parent returned 85.

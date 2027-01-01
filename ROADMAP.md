@@ -42,13 +42,13 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 ## 9.0.0 single-user boot test
 
-The 5.0.0 shell logged out before an unexpected restart. We need to see what its parent did next.
+[8.7.5](CHANGELOG.md#875-waittrace) verified the wait and three sleeps under supervision. [9.0.0](CHANGELOG.md#900-boottrace) reached the single-user keyboard shell, then rebooted after logout. A successful hold remains open.
 
-- **8.7.5 rehearsal** — Use one keyboard shell under the restored supervisor. Show which child started, check the wait PID and normal exit 46 before sleeping, then mark three completed sleeps and return to the supervisor. Test failures and incorrect wait results offline.
-- **9.0.0 trial** — After the rehearsal and a read-only G4 preflight, verify the trial files and recovery copy. Record one offline Command-S boot on the test SSD. Look for the startup parent’s own wait and sleep markers and a stable hold after logout. Missing markers leave the corresponding steps unconfirmed.
-- **Recovery** — Prevent a repeat boot. Check the SSD on the G4 after every attempt, restore with the matching tools and independently verify the supervisor baseline. A restart does not establish rollback.
+1. Verify restoration on the G4 with the 9.0.0 tools before another boot.
+2. Compare the actual 9L31b binaries with Apple’s published [single-user console setup](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L1337-L1372) and [PID 1 fatal-signal handler](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchd.c#L183-L242). The child can revoke the console before login. The reference handler includes a three-second delay before reboot. Neither observation alone identifies the cause on the iBook.
+3. Validate a way for the parent to report after logout independently of the inherited terminal. Distinguish a failed write from a failed wait. Keep ordinary services disabled.
 
-Keep ordinary services disabled during the trial. The cause of the 1.70 reboot also remains unresolved.
+The cause of the 1.70 reboot also remains unresolved.
 
 ## From the console to a desktop
 
