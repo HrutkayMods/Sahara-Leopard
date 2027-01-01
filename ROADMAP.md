@@ -58,10 +58,10 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 ## 11.0.0 after logout
 
-[10.7.5](CHANGELOG.md#1075-scalarcheck) matched both scalar clears on the G4. [11.0.0](CHANGELOG.md#1100-scalarboot) reached `K12345 HOLD` on the iBook. This separates the shell exit check from the five completed sleeps.
+[10.7.5](CHANGELOG.md#1075-scalarcheck) matched both scalar clears on the G4. [11.0.0](CHANGELOG.md#1100-scalarboot) reached `K12345 HOLD` on the iBook. After at least 30 seconds at the marker the operator shut down manually. The G4 confirmed restoration with `S1100 STATUS BASELINE`.
 
-1. Verify the restored supervisor on the G4. Record how long the iBook stayed at the marker and whether it restarted on its own.
-2. Check the closed sleep loop offline. Keep the 11.0.0 result as the control for a bounded continuation test.
+1. Compare the 11.0.0 closed loop with the original launchctl routes for exit 46 and exit 0 using the G4. Identify the first calls after each decision.
+2. Use the verified 11.0.0 hold as the control for a bounded continuation test.
 3. Keep service startup disabled while investigating the earlier reboots. Compare Apple's [console setup](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L1337-L1372) and [fatal-signal handler](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchd.c#L183-L242) with the local results.
 
 The cause of the 1.70 reboot also remains unresolved.

@@ -12,7 +12,9 @@ The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are r
 | `12345` | Each request for a one-second sleep returned zero and the counter matched its saved copy. |
 | `HOLD` | The PID, status and guard matched again. This is the final message before the deliberate hold loop. |
 
-The report gives no numeric PID, elapsed time after the marker or subsequent restart history. G4 recovery still needs a separate `S1100 STATUS BASELINE` report. The 11.0.0 trial changed both scalar clears, removed the VRSAVE setup and restore, and added progress writes. The outcome cannot identify which change mattered or which instruction executed in earlier trials. Normal service startup remains untested.
+The operator observed the iBook at the marker for **at least 30 seconds** and then powered it off manually. The numeric PID was not reported. A separate read-only G4 status check on the FireWire test volume returned `S1100 STATUS BASELINE`, verifying the supervisor and cleared trial paths.
+
+The 11.0.0 trial changed both scalar clears, removed the VRSAVE setup and restore, and added progress writes. The outcome cannot identify which change mattered or which instruction executed in earlier trials. Normal service startup remains untested.
 
 The private package passed 140 offline tests. The public [parent model](diagnostics/boot1100.py) and [25 tests](diagnostics/test_boot1100.py) exercise the trace with synthetic inputs, including failed waits, interrupted sleeps, damaged guard values and short writes.
 

@@ -4,10 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **[11.0.0 ScalarBoot](CHANGELOG.md#1100-scalarboot) reached `K12345 HOLD` on the iBook, per the operator.** This confirms the PID match, exit 46, five sleep returns and final guard checks. Time after the marker and the cause of earlier restarts remain unknown.
-- **Recovery pending verification.** Use the 11.0.0 folder and its recovery instructions. Verify a separate final `S1100 STATUS BASELINE` before another trial. The earlier 10.0.0 baseline does not establish the current disk state. Preserve the G4 recovery copy.
+- **[11.0.0 ScalarBoot](CHANGELOG.md#1100-scalarboot) reached `K12345 HOLD` on the iBook, per the operator.** This confirms the PID match, exit 46, five sleep returns and final guard checks. The operator observed at least 30 seconds at the marker, then powered off manually. The earlier reboot cause remains unresolved.
+- **Recovery verified.** A separate read-only G4 status report returned `S1100 STATUS BASELINE` on the FireWire test SSD. Preserve the G4 recovery copy.
 - Private `Sahara-Leopard-11.0.0-ScalarBoot.zip` SHA-256 `499e3dab55937103ae860afbab99bb9fd7e3de64bd713a3351d4c6b6de25e329` passed 140 offline tests. The [G4 comparison](CHANGELOG.md#1075-scalarcheck) passed 40 paired cases. The startup trial changed the clear loops, VRSAVE handling and console timing together.
-- Last supervised pass was 9.7.5 FreshConsole, 14/14. Next, establish the observed hold duration and review the closed loop offline. Keep normal services disabled.
+- Last supervised pass was 9.7.5 FreshConsole, 14/14. Next is 11.2.5 ReturnMap, a read-only G4 comparison of the 11.0.0 hold and the original exit 46 and exit 0 paths. Hardware review pending. Keep normal services disabled.
 
 ## Project purpose and test architecture
 

@@ -4,9 +4,9 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[11.0.0 · The iBook reached the hold marker after logout](CHANGELOG.md#1100-scalarboot)**
+**[11.0.0 · The iBook held for at least 30 seconds after logout](CHANGELOG.md#1100-scalarboot)**
 
-The iBook displayed `K12345 HOLD`. After the single-user shell logged out, the startup parent matched the child PID, verified exit 46 and completed five one-second sleeps. It checked the saved values again before printing `HOLD`. How long the machine stayed there remains open.
+The iBook displayed `K12345 HOLD`. After the single-user shell logged out, the startup parent matched the child PID, verified exit 46 and completed five one-second sleeps. It checked the saved values again before printing `HOLD`. The iBook stayed at the marker for **at least 30 seconds** until manual power-off. The G4 then verified the restored supervisor.
 
 ## What runs on the iBook?
 
