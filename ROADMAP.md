@@ -44,7 +44,7 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [8.7.5](CHANGELOG.md#875-waittrace) verified the wait and three sleeps under supervision. [9.0.0](CHANGELOG.md#900-boottrace) reached the single-user keyboard shell, then rebooted after logout. A successful hold remains open.
 
-1. Verify restoration on the G4 with the 9.0.0 tools before another boot.
+1. The post-trial G4 check confirmed `S900 STATUS BASELINE`. Keep that recovery setup intact.
 2. Compare the actual 9L31b binaries with Apple’s published [single-user console setup](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L1337-L1372) and [PID 1 fatal-signal handler](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchd.c#L183-L242). The child can revoke the console before login. The reference handler includes a three-second delay before reboot. Neither observation alone identifies the cause on the iBook.
 3. Validate a way for the parent to report after logout independently of the inherited terminal. Distinguish a failed write from a failed wait. Keep ordinary services disabled.
 

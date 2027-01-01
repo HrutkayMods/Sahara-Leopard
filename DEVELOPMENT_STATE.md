@@ -4,9 +4,9 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **9.0.0 BootTrace reached the keyboard shell and rebooted after logout.** The [hardware log](CHANGELOG.md#900-boottrace) covers this attempt and the 8.7.5 supervised pass. Recovery is unconfirmed. Treat the test SSD as switched until the matching G4 recovery procedure and a fresh status check establish BASELINE.
+- **9.0.0 BootTrace reached the keyboard shell and rebooted after logout.** The [hardware log](CHANGELOG.md#900-boottrace) covers this attempt and the 8.7.5 supervised pass. A separate G4 status report after the attempt confirmed `S900 STATUS BASELINE` on the FireWire SSD. The supervisor and trial paths verified.
 - Private package `Sahara-Leopard-9.0.0-BootTrace.zip` SHA-256 `51b720507283288143a27999d7f5192cc63338f1d71d64377ecdfce610074c17`. Keep its recovery tools and the G4 Desktop backup. The suite passed 107 host tests. Last supervised pass was 8.7.5 WaitTrace, 14/14 on hardware and 402 offline tests.
-- The preflight verified 328 references. The iBook showed S901 fork PID 3 and a matching shell under PID 2. Disk syncing began about three seconds after logout. Neither parent result line appeared. No further boot until recovery is verified.
+- The preflight verified 328 references. The iBook showed S901 fork PID 3 and a matching shell under PID 2. Disk syncing began about three seconds after logout. Neither parent result line appeared. Keep the restored disk on the G4 for the next check.
 - Next target is a read-only G4 comparison of console handling and the launchd reboot path. Keep any hypotheses separate from observed results.
 
 ## Project purpose and test architecture

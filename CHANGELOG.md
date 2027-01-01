@@ -17,7 +17,7 @@ On the 800 MHz iBook G3, the startup handoff matched all five arguments. S901 re
 
 The shell message mentions S902 and S903 as instructions. Neither the separate `S902 rc46` nor `S903 sleep 3/3` line appeared. The video confirms a reboot sequence. It cannot establish whether the wait returned, which status it collected, whether the parent could still print, or who requested the reboot. The three-second interval alone cannot confirm three sleeps.
 
-The private package passed 107 offline tests. Hardware recovery requires a separate post-restore G4 status report.
+The private package passed 107 offline tests. After the attempt, a separate G4 status check on the FireWire test disk returned `S900 STATUS BASELINE`. The supervisor and trial paths verified. This check does not establish filesystem health or how the supervisor was restored.
 
 ## 8.7.5 WaitTrace
 
