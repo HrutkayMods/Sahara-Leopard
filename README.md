@@ -8,7 +8,7 @@ This is based off of the Sorbet Leopard project by z970. He did the underlying m
 
 The [4.0.0 trial](CHANGELOG.md#400-boothandoff) stopped at the login shell handoff. In 5.0.0, the same startup path reached Bash. The PowerPC helper and the shell both reported PID 3 under parent PID 2. The shell accepted `ok` from the keyboard, printed the success message and logged out.
 
-The shell ran one fixed input check. General command entry, job control, normal service startup and a desktop remain unverified. The trial requires a manual G4 restore. Recovery confirmation is pending.
+The shell ran one fixed input check. General command entry, job control, normal service startup and a desktop remain unverified. After the trial, a separate G4 status check confirmed that the Sahara supervisor was active and the trial paths were clear.
 
 The [hardware log](CHANGELOG.md) includes the supervised console tests through 4.9.0 and the 5.0.0 boot result. The [published console diagnostics](diagnostics/README.md#410-through-430) cover builds through 4.3.0.
 
