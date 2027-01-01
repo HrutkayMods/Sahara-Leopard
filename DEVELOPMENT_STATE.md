@@ -4,33 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- Latest physical G3 result: **5.7.0 TraceWait — PASS, 11/11 recent checks and controls matched**.
-- Published code and hardware log on main at the time of this handoff: 5.6.0 LoopWait. This initial documentation-only commit records the newer result; it does not publish the 5.7.0 source or replace the normal milestone update.
-- Latest test artifact: `Sahara-Leopard-5.7.0-TraceWait.zip`. Recover the exact package and inspect its source, README, prerequisites and test commands before building the next checkpoint.
-- Offline verification reported for 5.7.0: 94 tests passed (prior conversation report; not independently rerun for this documentation commit).
-- Next planned checkpoint: 5.8.0, followed by continued staged testing toward 6.0.0. Determine its precise implementation from the actual 5.7.0 source and test evidence.
-
-### Physical evidence — 5.7.0 TraceWait
-
-800 MHz iBook G3, restored Sahara supervisor. User supplied a photograph of the completed run.
-
-- S507: plain `sh` rejected before Bash, wait=64.
-- S570: dyld loaded the compatibility libraries and called initializers; keyboard shell PID 10, parent 9, terminal flags 111; stderr PID 10.
-- Entering `ok` once at S570 confirmed keyboard/PID and returned to the parent.
-- S567: wait matched keyboard PID and exit 46 at SP+56.
-- S568: `sleep(1)` returned zero 3/3 at one call site.
-- S569: PID, status and guard OK; static fork/wait/sleep references ctl=111, key=000.
-- S570: keyboard parent returned 57.
-- S459: parent tty=111 and read-only mounts verified after relay.
-- S509: restart control after 57, PID 14, parent 2, tty=000, wait=47.
-- S518: G4 model wait=47, original=8094, trial=811c, hold OK.
-- S488: natural EOF PID 15, parent 2, tty=000, wait=0.
-- S519: G4 model wait=0, original=8194, trial=811c, hold OK.
-- S570: A2 /s193/file ICU=/s189; ProductBuildVersion=9L31b; A2 status=41 marker=yes paths=yes.
-- Final line: `S570 END. 11/11 recent and controls matched. Photograph this screen.` The `SaharaG3#` prompt returned.
-- Shell job control was unavailable; mount code-signing warnings appeared without preventing this diagnostic from completing.
-
-Reported staging script: `stage570.sh` on G4. G3 command: `source /s570/c.sh; s570 c`. Consult the package for prerequisites and exact staging instructions.
+- **6.0.0 LazyWait passed 16/16 on the iBook G3.** See the [hardware log](CHANGELOG.md#600-lazywait) for the video and photo results, including 5.7.0 through 5.9.0.
+- Private package `Sahara-Leopard-6.0.0-LazyWait.zip` SHA-256 `29b011ffc5b9164dafee55c5490fd64c6ba29c5121e8b4fcefc55cfe716c14d1`. Recover this exact ZIP or a newer verified private checkpoint before changing the installer. All 127 offline tests passed on recheck. The [public subset](diagnostics/lazy600.py) reproduces the PPC routine with eight standalone model tests.
+- G4 staging used `bash stage600.sh`. On the restored supervisor, `source /s600/c.sh` then `s600 c` returned 60 from the fixed-child parent and 59 from the separate keyboard parent. Root remained read-only, recovery checks passed and the prompt returned. Preserve the G4 recovery folder and earlier stages. No startup trial is armed.
+- Next private target is 6.2.5 after 25 development steps. Combine the keyboard child with the verified lazy stubs under Sahara. Keep a bounded hold, test failure paths and pause for photos within 46 lines including live output. Next scheduled public update is 6.5.0 after hardware evidence.
 
 ## Project purpose and test architecture
 
@@ -40,15 +17,15 @@ The standalone Sahara console supervisor currently provides the known recovery b
 
 ## Open issues / next direction
 
-- 5.0.0 startup reached the single-user Bash keyboard check but restarted unexpectedly after logout. 5.7.0 verifies the supervised parent wait, sleep and saved-state path, not the live startup parent's own post-logout execution. Do not claim the restart has been resolved.
-- Continue comparing the startup and supervised programs' import records and post-wait control flow, using the loader trace and S569 reference evidence as a baseline. Establish the live startup parent wait/hold path before attempting ordinary service startup.
+- 5.0.0 startup reached the single-user Bash keyboard check but restarted unexpectedly after logout. 6.0.0 verifies the supervised parent wait, sleep and saved-state path, not the live startup parent's own post-logout execution. Do not claim the restart has been resolved.
+- Establish whether the startup parent reaches its own wait and hold path before attempting ordinary service startup.
 - The cause of the 1.70 PID 1 trial reboot remains unidentified. General command entry, job control, native service startup, login and graphical desktop remain unverified.
 - Keep root read-only and service callbacks disabled for diagnostic runs; keep a recoverable G4 baseline and verify restoration after startup trials. Retain regression checks and do not sacrifice a working system for an experiment.
 - Later work: isolated service startup and writable-filesystem requirements, login and graphics; only then broader G3/Old World ROM and PCI-only hardware research.
 
 ## Development and publication rules
 
-- Until 6.0.0 is physically confirmed, keep the existing checkpoint and Git update cadence (10-test intervals between real tests, with exceptions for special tests).
+- Pause for photographs at most every 46 lines. Account for direct child and loader output. Video was an exception for 6.0.0.
 - After confirmed 6.0.0, publish GitHub milestone updates after each hardware-confirmed X.5.0 and X.0.0 (e.g. 6.5.0, 7.0.0). Do not publish a hardware pass before evidence is received.
 - After confirmed 6.0.0, target 25 offline development tests/iterations between real G3 hardware checkpoints, unless an experiment needs earlier targeted hardware verification. Track actual individual test counts separately from the number of development steps.
 - Keep the project public, preserve the existing README credits, and keep the published source free of Apple executables, OS images and raw memory dumps.

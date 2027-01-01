@@ -2,6 +2,26 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 6.0.0 LazyWait
+
+**16 of 16 checks matched on the 800 MHz iBook G3.** The recording shows S595 before fork, S596 after the parent collected the matching PID and exit 46, and S597 after all three sleeps returned zero with saved state intact. The parent returned 60. The diagnostic used the existing fork, waitpid and sleep stubs in a private copy of launchctl with a custom entry point. The recording cannot establish exactly when dyld bound those symbols.
+
+The separate 5.9.0 control accepted `ok` in shell PID 32 under parent 31. S586 followed logout. S567 through S569 verified the PID, exit 46 at SP+56, three successful sleeps and the saved state. The parent returned 59. Terminal flags were 111 and the mounts stayed read-only. The fresh child returned 47 and natural EOF returned 0. The build check found 9L31b, status 41, marker and paths. The screen returned to `SaharaG3#`. Job control remained unavailable and mount code-signing warnings were visible. The [startup restart](#500-bootconsole) remains unexplained.
+
+The private package passed 127 offline tests. The [public routine](diagnostics/lazy600.py) emits the same 663 bytes of project code and messages. Its [eight offline tests](diagnostics/test_lazy600.py) model library and system calls. They require no Apple binaries.
+
+## 5.9.0 LinkedWait
+
+**13 of 13 matched.** S585 and S586 bracketed the keyboard child and wait. Linked calls through local stubs returned to the expected instructions. The parent verified the PID, status and guard after three sleeps and returned 59. Both restart and EOF controls passed and the prompt returned.
+
+## 5.8.0 BoundaryWait
+
+**13 of 13 matched.** S575 and S576 marked the fork and the verified wait before the sleep loop. The keyboard child returned 46, the three sleeps returned zero and the parent returned 58. The read-only mount and build checks passed.
+
+## 5.7.0 TraceWait
+
+**11 of 11 matched.** With loader tracing enabled, shell PID 10 under parent 9 accepted `ok`. S569 reported static import flags of `ctl=111 key=000` for fork, wait and sleep. The parent returned 57 with saved state intact. The prompt returned after both controls.
+
 ## 5.6.0 LoopWait
 
 **14 of 14 checks matched on the second run.** The first attempt printed `STOP keyboard`. The parent reported status 89 at S557 because the child did not return the required exit 46. That attempt stopped before the sleep loop. The screen does not establish why the keyboard check failed.
