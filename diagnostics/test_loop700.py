@@ -10,7 +10,8 @@ HISTORY={0x80b0:0x48001ba1,0x80b4:0x48000068,0x811c:0x38600001,
 def regions(data):
     return [("__text",0x8094,data)]
 
-def simulate(fork=81,wait=81,status=46<<8,sleeps=(0,0,0),ppid=2,pid=50,damage=None,write_error=-1,short=-1,keyboard=False,direct=False,branch=False,loop_return=False,inject=None,trace=None,exec_fail=False,fail=0,low=12,warm=False,first=77,reaped=77,initial=47<<8,early=None,twin=False,after=False,second=False):
+def simulate(fork=81,wait=81,status=46<<8,sleeps=(0,0,0),ppid=2,pid=50,damage=None,write_error=-1,short=-1,keyboard=False,direct=False,branch=False,loop_return=False,inject=None,trace=None,exec_fail=False,fail=0,low=12,warm=False,first=77,reaped=77,initial=47<<8,early=None,twin=False,after=False,second=False,login=False):
+    second=second or login
     after=after or second
     twin=twin or after
     warm=warm or twin
@@ -18,7 +19,7 @@ def simulate(fork=81,wait=81,status=46<<8,sleeps=(0,0,0),ppid=2,pid=50,damage=No
     branch=branch or loop_return
     direct=direct or branch
     keyboard=keyboard or direct
-    data=s.parent625(direct,branch,loop_return,warm,twin,after,second) if keyboard else s.lazy_code600()
+    data=s.parent625(direct,branch,loop_return,warm,twin,after,second,login) if keyboard else s.lazy_code600()
     regs=[0]*32
     regs[1]=0x800000+low
     mem={}
@@ -87,7 +88,7 @@ def simulate(fork=81,wait=81,status=46<<8,sleeps=(0,0,0),ppid=2,pid=50,damage=No
                     calls.append("wait"); result=reaped if fixed else wait
                 else:
                     assert calls[:2]==["fork","wait"] and regs[3]==1
-                    assert out==(list((s.NOTES800 if second else s.NOTES775 if after else s.NOTES750 if twin else s.NOTES725 if warm else s.NOTES700 if loop_return else (s.NOTES675 if branch else s.NOTES650))[:1]) if direct else list((s.NOTES625 if keyboard else s.LAZY600_NOTES)[:2]))
+                    assert out==(list((s.NOTES850 if login==850 else s.NOTES825 if login else s.NOTES800 if second else s.NOTES775 if after else s.NOTES750 if twin else s.NOTES725 if warm else s.NOTES700 if loop_return else (s.NOTES675 if branch else s.NOTES650))[:1]) if direct else list((s.NOTES625 if keyboard else s.LAZY600_NOTES)[:2]))
                     sites.append(pc)
                     result=sleeps[len(sites)-1]; calls.append("sleep")
                     if inject:inject(len(sites),regs,mem)
@@ -545,3 +546,101 @@ class SecondShell(unittest.TestCase):
                 b=bytearray(data)
                 struct.pack_into(">I",b,ptr-0x8094+off,val)
                 self.assertRaises(s.Stop,check,b)
+
+LOGIN_NOTES=list(s.NOTES825)
+
+def login_run(**kw):
+    return simulate(login=True,**kw)
+
+def login_check(data):
+    s.verify_second800(regions(data),data,True)
+
+class SecondLogin(unittest.TestCase):
+    def test_01_complete_path(self):
+        for low in range(16):
+            self.assertEqual(login_run(low=low),(82,HELD+["fork","wait"],LOGIN_NOTES,[0x80b8]*3))
+    def test_02_distinct_failure_code(self):
+        self.assertEqual(login_run(first=-1)[:3],(92,HELD+["fork"],LOGIN_NOTES[:2]))
+        self.assertEqual(simulate(second=True,first=-1)[0],82)
+        self.assertEqual(login_run(initial=82<<8)[0],84)
+    def test_03_first_child_path(self):
+        rc,calls,out,(path,args,env)=login_run(fork=0)
+        self.assertEqual((rc,calls,out,path,args),("exec",["fork"],LOGIN_NOTES[:1],b"/s825/relay",[b"/s825/relay"]))
+        self.assertEqual(env,simulate(second=True,fork=0)[3][2])
+    def test_04_followup_path(self):
+        rc,calls,out,(path,args,env)=login_run(first=0)
+        self.assertEqual((rc,calls,out),("exec",HELD+["fork"],LOGIN_NOTES[:2]))
+        self.assertEqual((path,args),(b"/s825/again",[b"/s825/again"]))
+        self.assertEqual(env,login_run(fork=0)[3][2])
+    def test_05_no_second_shell_after_failed_hold(self):
+        for kw in (dict(status=0),dict(wait=-1),dict(damage=60),dict(short=1),dict(sleeps=[0,0,1])):
+            rc,calls,out,_=login_run(**kw)
+            self.assertNotEqual(rc,82)
+            self.assertEqual(calls.count("fork"),1)
+            self.assertNotIn(LOGIN_NOTES[2],out)
+    def test_06_second_wait_integrity(self):
+        for kw,rc in ((dict(reaped=81),83),(dict(first=81,reaped=81),86),
+                      (dict(initial=None),84),(dict(initial=46<<8),84),(dict(initial=0),84)):
+            self.assertEqual(login_run(**kw)[:3],(rc,HELD+["fork","wait"],LOGIN_NOTES[:2]))
+    def test_11_earlier_model_preserved(self):
+        self.assertEqual(hashlib.sha256(s.parent800()).hexdigest(),"5d4c1ffa38d466594dca8c1dc9feea9748e331b606801c32e5b478c6c3d9b6ed")
+        self.assertRaises(s.Stop,s.parent625,True,True,True,True,True,True,False,True)
+        self.assertRaises(s.Stop,login_check,s.parent800())
+        self.assertRaises(s.Stop,s.verify_second800,regions(s.parent825()),s.parent825())
+    def test_12_reject_corrupt_exit_routes(self):
+        b=s.parent825()
+        for pc in (0x8210,0x81fc):
+            w=s.instruction(regions(b),pc)
+            dest=s.destination520(pc,w,0) if pc==0x81fc else pc+((w&65535)^32768)-32768
+            for at in (pc,dest):
+                data=bytearray(b)
+                struct.pack_into(">I",data,at-0x8094,0x60000000)
+                self.assertRaises(s.Stop,login_check,data)
+    def test_13_reject_stale_or_swapped_relays(self):
+        b=s.parent825()
+        for src,dst in ((b"/s825/again",b"/s800/again"),(b"/s825/relay",b"/s825/again")):
+            self.assertRaises(s.Stop,login_check,b.replace(src,dst))
+
+KEYS_NOTES=list(s.NOTES850)
+
+def keys_run(**kw):
+    return simulate(login=850,**kw)
+
+def keys_verify(data):
+    s.verify_loop700(regions(data),HISTORY,True,True,850)
+    s.verify_second800(regions(data),data,850)
+
+class TwoKeys(unittest.TestCase):
+    def test_01_success(self):
+        for n in range(16):
+            self.assertEqual(keys_run(low=n),(85,HELD+["fork","wait"],KEYS_NOTES,[0x80b8]*3))
+    def test_02_guard_distinct_from_success(self):
+        def damage(r,m):m[r[1]+60]^=1
+        self.assertEqual(simulate(login=True,early=damage)[0],85)
+        self.assertEqual(keys_run(early=damage)[0],93)
+        self.assertEqual(keys_run(first=-1)[0],92)
+        self.assertEqual(keys_run(initial=85<<8)[0],84)
+    def test_03_pid_integrity(self):
+        for kw,rc in ((dict(wait=77),88),(dict(first=81,reaped=81),86),(dict(reaped=81),83)):
+            self.assertEqual(keys_run(**kw)[0],rc)
+    def test_04_separate_dispatch(self):
+        for opts,folder,calls in ((dict(fork=0),b"/s850/relay",["fork"]),(dict(first=0),b"/s850/again",HELD+["fork"])):
+            rc,seen,out,(path,args,env)=keys_run(**opts)
+            self.assertEqual((rc,seen,path,args),("exec",calls,folder,[folder]))
+            self.assertEqual(keys_run(exec_fail=True,**opts)[0],71)
+    def test_05_hold_gate(self):
+        for n in range(3):
+            self.assertEqual(keys_run(sleeps=[int(n==j) for j in range(3)])[:3],(90,HELD[:3+n],KEYS_NOTES[:1]))
+    def test_09_prior_image(self):
+        self.assertEqual(hashlib.sha256(s.parent825()).hexdigest(),"ab34d891822a4fc80021d9d1525737f1c704c79c63d62fb5c6aea7902d17cf9b")
+        self.assertRaises(s.Stop,keys_verify,s.parent825())
+        self.assertRaises(s.Stop,s.parent625,login=850)
+    def test_10_reject_stale_return_codes(self):
+        data=s.parent850()
+        keys_verify(data)
+        success=s.destination520(0x81fc,s.instruction(regions(data),0x81fc),0)
+        guard=0x8248+((s.instruction(regions(data),0x8248)&65535)^32768)-32768
+        for pc,rc in ((guard,85),(success,82)):
+            b=bytearray(data)
+            struct.pack_into(">I",b,pc-0x8094,0x38600000+rc)
+            self.assertRaises(s.Stop,keys_verify,b)

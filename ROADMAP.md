@@ -38,7 +38,17 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [7.7.5](CHANGELOG.md#775-afterlogout) verified that the parent could fork and reap another child after keyboard logout and three sleeps. [8.0.0](CHANGELOG.md#800-secondshell) launched a second, noninteractive Bash process on the same terminal under the same parent.
 
-Next, run the second shell in interactive login mode with a fixed command. Verify that both shell identities, terminal connections and exits match while preserving the read-only supervisor. The startup parent’s own wait result and the cause of the automatic restart remain unknown. Keep service startup separate until the shell and later vector paths have been tested. The failing process in 1.70 remains unidentified.
+[8.2.5](CHANGELOG.md#825-secondlogin) ran a second interactive login with a fixed command. [8.5.0](CHANGELOG.md#850-twokeys) confirmed that both successive login shells can accept distinct keyboard replies under the supervisor.
+
+## 9.0.0 single-user boot test
+
+The 5.0.0 shell logged out before an unexpected restart. We need to see what its parent did next.
+
+- **8.7.5 rehearsal** — Use one keyboard shell under the restored supervisor. Show which child started, check the wait PID and normal exit 46 before sleeping, then mark three completed sleeps and return to the supervisor. Test failures and incorrect wait results offline.
+- **9.0.0 trial** — After the rehearsal and a read-only G4 preflight, verify the trial files and recovery copy. Record one offline Command-S boot on the test SSD. Look for the startup parent’s own wait and sleep markers and a stable hold after logout. Missing markers leave the corresponding steps unconfirmed.
+- **Recovery** — Prevent a repeat boot. Check the SSD on the G4 after every attempt, restore with the matching tools and independently verify the supervisor baseline. A restart does not establish rollback.
+
+Keep ordinary services disabled during the trial. The cause of the 1.70 reboot also remains unresolved.
 
 ## From the console to a desktop
 

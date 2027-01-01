@@ -2,6 +2,18 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 8.5.0 TwoKeys
+
+**14/14 matched on the 800 MHz iBook G3.** The fixed-child control returned 60. Under the restored supervisor, parent 11 started shell 12 with terminal flags 111. It accepted `ok` and logged out. S847 confirmed the PID, exit 46 and three completed sleeps. The second interactive login reported PID 13, parent 11 and terminal flags 111. It accepted `go` and logged out. S848 confirmed exit 47. The parent returned 85.
+
+Terminal flags and read-only mounts matched after the relay. Restart control PID 17 returned 47 and natural EOF control PID 18 returned 0. Both 9L31b probes returned 41 with matching markers and paths. The output fit on one screen through `SaharaG3#`. Code-signing and job-control warnings remained visible. Both replies were fixed strings. The startup parent’s behavior after logout remains open.
+
+The private suite passed 377 offline tests. The [public model](diagnostics/loop700.py) now covers both login variants with 105 [instruction tests](diagnostics/test_loop700.py) across the series. These simulate the parent with supplied call results. The keyboard evidence comes from the iBook.
+
+## 8.2.5 SecondLogin
+
+**14/14 matched on the same iBook.** After keyboard shell 12 logged out with exit 46 and three sleeps completed, interactive login shell 13 ran a fixed command without a second keyboard reply. Both reported parent 11 and terminal flags 111. S823 confirmed exit 47. The parent returned 82, the read-only checks passed and the supervisor prompt returned.
+
 ## 8.0.0 SecondShell
 
 **14 of 14 checks matched on the 800 MHz iBook G3.** Under the restored Sahara supervisor, the separate fixed-child control returned 60. The keyboard shell reported PID 12, parent 11 and terminal flags 111. It accepted `ok` and logged out. S797 confirmed the wait PID, exit 46 and three successful sleeps. A second Bash process then reported PID 13, parent 11 and terminal flags 111. It ran a fixed noninteractive command without another keystroke. S798 confirmed exit 47 and the parent returned 80.

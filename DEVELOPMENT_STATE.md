@@ -4,10 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **8.0.0 SecondShell passed 14/14 on the 800 MHz iBook G3.** The [hardware log](CHANGELOG.md#800-secondshell) covers this run and 7.7.5.
-- Private package `Sahara-Leopard-8.0.0-SecondShell.zip` SHA-256 `500f8cef4f1d49d77e53918f6203934b235e2e0755d0e498d3103d4e4b0f52a5`. Recover this ZIP or a newer private checkpoint before changing the installer. The private suite passed 327 offline tests. The [public model](diagnostics/loop700.py) has 89 instruction tests.
-- G4 staging used `bash stage800.sh`. The G3 commands were `source /s800/c.sh` and `s800 c`. Parent 11 waited for keyboard shell 12 to exit 46, completed three sleeps and started noninteractive Bash 13. Both showed terminal flags 111. The second shell exited 47 and the parent returned 80. The mounts stayed read-only and the prompt returned. Preserve the recovery folder, supervisor and earlier stages. No startup trial is armed.
-- Next private target is 8.2.5. Run the second Bash in interactive login mode with a fixed command and no additional input. The next GitHub update follows hardware confirmation of 8.5.0.
+- **8.5.0 TwoKeys passed 14/14 on the 800 MHz iBook G3.** The [hardware log](CHANGELOG.md#850-twokeys) covers this run and 8.2.5.
+- Private package `Sahara-Leopard-8.5.0-TwoKeys.zip` SHA-256 `f8bb333346b5ec056aa7d0984e5601278eaaa90cc8c3f105718b057204a18743`. Recover this ZIP or a newer private checkpoint before changing the installer. The private suite passed 377 offline tests. The [public model](diagnostics/loop700.py) has 105 instruction tests.
+- G4 staging used `bash stage850.sh`. The G3 commands were `source /s850/c.sh` and `s850 c`. Parent 11 collected shell 12 (ok, exit 46), completed three sleeps and collected shell 13 (go, exit 47). Both showed tty=111. The parent returned 85 and the prompt returned with root read-only. Preserve the recovery folder, supervisor and earlier stages. No startup trial is armed.
+- Rehearse the startup parent’s wait and hold markers under supervision in 8.7.5. The [9.0.0 boot test](ROADMAP.md#900-single-user-boot-test) is planned. Publish the next milestone after hardware confirmation.
 
 ## Project purpose and test architecture
 

@@ -1,4 +1,4 @@
-"""Offline PPC32 model of the supervised 6.7.5 through 8.0.0 keyboard parents.
+"""Offline PPC32 model of the supervised 6.7.5 through 8.5.0 keyboard parents.
 
 Only project-owned routines are generated. The tests supply all external
 results. The model never installs, loads or executes an OS image.
@@ -87,7 +87,26 @@ NOTES800=tuple(x.encode("ascii") for x in (
 def parent800():
     return parent625(True,True,True,True,True,True,True)
 
-def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False,after=False,second=False):
+NOTES825=tuple(x.encode("ascii") for x in (
+    "S821 keyboard\n",
+    "S822 PID/46, sleep 3/3 OK\n",
+    "S823 login/47 OK\n"))
+
+def parent825():
+    return parent625(True,True,True,True,True,True,True,True)
+
+NOTES850=tuple(x.encode("ascii") for x in (
+    "S846 keyboard\n",
+    "S847 PID/46, sleep 3/3 OK\n",
+    "S848 login/47 OK\n"))
+
+def parent850():
+    return parent625(direct=True,branch=True,loop_return=True,warm=True,
+                     twin=True,after=True,second=True,login=850)
+
+def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False,after=False,second=False,login=False):
+    need(login in (False,True,850),"Unknown login mode.")
+    need(not login or second,"Second login requires two executable paths.")
     need(not second or after,"Second shell requires checked logout.")
     need(not after or twin,"AfterLogout needs two checked waits.")
     need(not twin or warm,"Twin mode requires the first child.")
@@ -111,6 +130,15 @@ def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False,
     if second:
         notes=NOTES800
         success=80
+    if login:
+        notes=NOTES825
+        success=82
+    # Keep the second fork error distinct from this parent's success.
+    if login==850:
+        notes=NOTES850
+        success=85
+    guard_error=93 if login==850 else 85
+    fork_error=92 if login else 82
     ops=[]
     labels={}
     jumps=[]
@@ -263,7 +291,7 @@ def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False,
         label("warm")
         if after: put(0x38c0ffff,0x90c10038)
         call(pc(),LAZY600_STUBS[0])
-        check(3,0,82,0x41800000)
+        check(3,0,fork_error,0x41800000)
         jump("again" if second else 47,0x41820000)
         put(0x90610050,0x38810038,0x38a00000)
         call(pc(),LAZY600_STUBS[1])
@@ -272,7 +300,7 @@ def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False,
         put(0x80c10038)
         check(6,0x2f00,84)
         put(0x80c1003c)
-        check(6,0x5600,85)
+        check(6,0x5600,guard_error)
         if after:
             put(0x7c03e800)
             jump(86,0x41820000)
@@ -297,7 +325,7 @@ def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False,
     address(5,"env")
     syscall(59,71)
     jump(71)
-    for rc in (success,71,87,88,89,90,91,95,96,97,98)+((82,83,84,85) if second else ((47,82,83,84,85) if warm else ()))+((86,) if twin else ()):
+    for rc in (success,71,87,88,89,90,91,95,96,97,98)+((fork_error,83,84,guard_error) if second else ((47,82,83,84,85) if warm else ()))+((86,) if twin else ()):
         label(rc)
         put(0x38600000+rc)
         jump("exit")
@@ -313,10 +341,10 @@ def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False,
         blob.append(data)
     for i,note in enumerate(notes): add(i,note)
     path="/s675/relay" if branch else ("/s650/relay" if direct else "/s625/relay")
-    add("path",("/s800/relay" if second else "/s775/relay" if after else "/s750/relay" if twin else ("/s725/relay" if warm else ("/s700/relay" if loop_return else path))).encode("ascii")+ZERO)
+    add("path",("/s850/relay" if login==850 else "/s825/relay" if login else "/s800/relay" if second else "/s775/relay" if after else "/s750/relay" if twin else ("/s725/relay" if warm else ("/s700/relay" if loop_return else path))).encode("ascii")+ZERO)
     environment=("DYLD_LIBRARY_PATH=/s189:/s181:/s79:/SaharaCompat07/patched",
                  "DYLD_SHARED_REGION=avoid","DYLD_NO_FIX_PREBINDING=1")
-    if second: add("againpath","/s800/again".encode("ascii")+ZERO)
+    if second: add("againpath",("/s850/again" if login==850 else "/s825/again" if login else "/s800/again").encode("ascii")+ZERO)
     for k in environment: add(k,k.encode("ascii")+ZERO)
     add("pad",ZERO*((-sum(len(x) for x in blob))%4))
     add("argv",words(labels["path"],0))
@@ -330,7 +358,7 @@ def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False,
     need(LAZY600_PC+len(code)<=LAZY600_END,"Parent exceeds verified text.")
     return code
 
-def verify_loop700(regions,history,twin=False,after=False):
+def verify_loop700(regions,history,twin=False,after=False,login=False):
     # Match the historical wait, wait branch, argument and loop branch.
     # In the private loop diagnostics, the call moves to 80b8 so the
     # 8124 back edge cannot run without a checked decrement.
@@ -365,7 +393,7 @@ def verify_loop700(regions,history,twin=False,after=False):
                  "Unexpected post-logout branch at %x."%pc)
         for pc,op,rc in ((0x80fc,0x4082,88),(0x8110,0x4082,86),
                          (0x8250,0x4182,86),(0x8230,0x4082,83),
-                         (0x823c,0x4082,84),(0x8248,0x4082,85)):
+                         (0x823c,0x4082,84),(0x8248,0x4082,93 if login==850 else 85)):
             w=instruction(regions,pc)
             dest=pc+((w&65535)^32768)-32768
             need(w>>16==op and w&3==0 and instruction(regions,dest)==0x38600000+rc,
@@ -403,7 +431,7 @@ def verify_loop700(regions,history,twin=False,after=False):
     need(target==0x8198 and instruction(regions,target)==0x80c10038,
          "Invalid final hold exit.")
 
-def verify_second800(regions,code):
+def verify_second800(regions,code,login=False):
     # Reject a return to the immediate-exit child, swapped exec paths,
     # or an argv vector pointing outside the verified window.
     for pc,target in ((0x80a0,0x8264),(0x8214,0x8258)):
@@ -414,7 +442,15 @@ def verify_second800(regions,code):
          instruction(regions,0x826c)==0x80640000 and
          instruction(regions,0x8278)==0x3800003b and
          instruction(regions,0x827c)==0x44000002,"Unexpected exec route.")
-    for pc,path in ((0x8258,"/s800/again"),(0x8264,"/s800/relay")):
+    prefix="/s850/" if login==850 else ("/s825/" if login else "/s800/")
+    fork_branch=instruction(regions,0x8210)
+    fail=0x8210+((fork_branch&65535)^32768)-32768
+    success=destination520(0x81fc,instruction(regions,0x81fc),0)
+    need(fork_branch>>16==0x4180 and fork_branch&3==0 and
+         instruction(regions,fail)==0x38600000+(92 if login else 82) and
+         instruction(regions,success)==0x38600000+(85 if login==850 else (82 if login else 80)),
+         "Invalid follow-up fork failure or success code.")
+    for pc,path in ((0x8258,prefix+"again"),(0x8264,prefix+"relay")):
         w=instruction(regions,pc+4)
         ptr=w&65535
         need(instruction(regions,pc)==0x3c800000 and w>>16==0x6084 and
