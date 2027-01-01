@@ -4,6 +4,10 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
+**[15.0.0 · The iBook reached normal System startup](CHANGELOG.md#1500-verboseboot)**
+
+The 800 MHz iBook G3 started the modified Apple `launchd` at PID 1 and loaded `launchctl` with `bootstrap -S System`. It reached the point where Leopard applies system settings and checks the disk. Repeated CPU-subtype errors appeared, followed by `fsck failed!` and `CPU halted`. We have yet to identify which executable or library the loader rejected. The disk's condition is still unknown.
+
 **[14.0.0 · The iBook read the loopback flags through an IPv6 socket](CHANGELOG.md#1400-ipv6boot)**
 
 After the single-user shell logged out, its parent opened an IPv6 datagram socket, read the flags for `lo0` and closed the socket. The iBook displayed `6G UP HOLD` for 30 seconds. The G4 then verified that the recovery supervisor was back in place.
@@ -16,12 +20,13 @@ The 800 MHz iBook G3 displayed `QTS CLOSED HOLD` and stayed there for **at least
 
 ## What runs on the iBook?
 
-The 800 MHz iBook G3 runs Leopard build `9L31b` from a FireWire test disk. We have tested two ways to reach a console with the root mounted read-only.
+The 800 MHz iBook G3 runs Leopard build `9L31b` from a FireWire test disk. Two read-only console paths worked. A separate verbose boot tested how far normal startup could go.
 
 | Startup path | What worked on the iBook | Where it stopped |
 | --- | --- | --- |
 | Sahara supervisor at PID 1 | [8.5.0](CHANGELOG.md#850-twokeys) accepted keyboard input in two consecutive login shells. In [9.7.5](CHANGELOG.md#975-freshconsole), the parent replaced its own closed output, reported the child PID, slept three times and returned to the recovery shell. | The tests use fixed replies under the recovery supervisor. |
-| Modified Apple launchd at PID 1 | [5.0.0](CHANGELOG.md#500-bootconsole) and [9.0.0](CHANGELOG.md#900-boottrace) reached the keyboard shell. [10.0.0](CHANGELOG.md#1000-bootreturn) printed the wait PID before restarting. [11.0.0](CHANGELOG.md#1100-scalarboot) verified the shell exit and all five sleeps. [12.0.0](CHANGELOG.md#1200-queueboot) registered both events and closed the queue. [13.0.0](CHANGELOG.md#1300-loopbackboot) and [14.0.0](CHANGELOG.md#1400-ipv6boot) read the `lo0` flags through IPv4 and IPv6 sockets respectively. | Each boot ran a separate diagnostic. The latest one held after the flags check. Normal startup remains untested. |
+| Modified Apple launchd at PID 1, single-user mode | [5.0.0](CHANGELOG.md#500-bootconsole) and [9.0.0](CHANGELOG.md#900-boottrace) reached the keyboard shell. [10.0.0](CHANGELOG.md#1000-bootreturn) printed the wait PID before restarting. [11.0.0](CHANGELOG.md#1100-scalarboot) verified the shell exit and all five sleeps. [12.0.0](CHANGELOG.md#1200-queueboot) registered both events and closed the queue. [13.0.0](CHANGELOG.md#1300-loopbackboot) and [14.0.0](CHANGELOG.md#1400-ipv6boot) read the `lo0` flags through IPv4 and IPv6 sockets respectively. | Each boot ran a separate diagnostic. 14.0.0 held after the flags check. |
+| Modified Apple launchd at PID 1, normal mode | [15.0.0](CHANGELOG.md#1500-verboseboot) accepted the four System arguments and loaded `/s400/launchctl` without a keyboard prompt. | The filesystem check stage ended in a halt before graphical login. |
 
 General command entry, job control, normal service startup, the graphical login window and the Leopard desktop remain unverified.
 
@@ -43,6 +48,8 @@ In the earlier tests below, the Sahara supervisor stays at PID 1. Each of these 
 </details>
 
 ## Explore the source
+
+The [15.0.0 helper model](diagnostics/boot1500.py) and [25 synthetic tests](diagnostics/test_boot1500.py) separate helper failures from disk-health conclusions and inspect PowerPC Mach-O metadata in memory.
 
 The [14.0.0 IPv6 simulation](diagnostics/boot1400.py) and [25 tests](diagnostics/test_boot1400.py) check socket handling, loopback flags and hold markers. Compare the [13.0.0 IPv4 simulation](diagnostics/boot1300.py) and [tests](diagnostics/test_boot1300.py).
 

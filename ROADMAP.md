@@ -78,8 +78,14 @@ The G4 verified the restored supervisor after the trial. Retain the 11.0.0 contr
 
 The G4 traced the [IPv4 address](CHANGELOG.md#1325-addressmap), [IPv6 flags](CHANGELOG.md#1350-ipv6map) and [IPv6 address](CHANGELOG.md#1375-ipv6address) requests in the startup template. [14.0.0 IPv6Boot](CHANGELOG.md#1400-ipv6boot) confirmed that the iBook could read the loopback flags through an IPv6 socket. The G4 verified recovery. Address assignment and packet delivery remain untested.
 
-1. Run 14.2.5 ConfigMap on the G4. Follow the simulated open, first line and close paths for `/etc/sysctl.conf` and identify the next `stat` argument. Leave the file and system settings untouched.
-2. Keep service startup disabled while investigating the earlier reboots. Compare Apple's [console setup](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L1337-L1372) and [fatal-signal handler](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchd.c#L183-L242) with the local results.
+## 15.0.0 normal startup and helper compatibility
+
+The [14.2.5 through 14.7.5 G4 checks](CHANGELOG.md#1475-startupargs) identified the normal System branch. [15.0.0 VerboseBoot](CHANGELOG.md#1500-verboseboot) reached it on the iBook and halted after CPU-subtype errors and `fsck failed!`.
+
+The G4 confirmed the restored supervisor with `S1500 STATUS BASELINE`. Keep the verified clone offline.
+
+1. Inspect the candidate `sysctl`, `fsck`, HFS and mount tools, their PPC32 slices and their library dependencies. Compare the actual disk layout with the search paths passed to the System child.
+2. Isolate the first incompatible image using read-only diagnostics. Keep filesystem checks intact. Establish disk health independently before retrying normal startup.
 
 The cause of the 1.70 reboot also remains unresolved.
 

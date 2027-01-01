@@ -2,6 +2,34 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 15.0.0 VerboseBoot
+
+**The 800 MHz iBook G3 reached normal System bootstrap, then halted during the filesystem check stage.** This was a real startup attempt with no deliberate diagnostic hold.
+
+| Evidence from the recording | What it establishes |
+| --- | --- |
+| `S1500 A`, `B` and dyld loading `/sbin/launchd.s400` | The PID 1 wrapper accepted normal startup and the modified launchd loaded. |
+| `S1500 C`, parent PID 1, argc 4 and `S1500 D` | The child received `/sbin/lctl.400 bootstrap -S System` without lowercase `-s`. |
+| dyld loaded `/s400/launchctl` and called the CoreFoundation initializer | Execution continued past the argument marker. |
+| Repeated `dyld: incompatible cpu-subtype` and `launchctl.c:3033` messages naming `fwexec(sysctl_tool, true)` | Startup reached the settings loop. The helper calls reported failure. |
+| Two more subtype messages, `fsck failed!`, disk sync, `done`, `CPU halted` | The normal boot stopped here. No login window or desktop was observed. |
+
+In Apple's [settings loop](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L3003-L3038), a failed helper can be followed by another attempt. The [helper and filesystem check code](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L2728-L2798) uses `execvp` and waits for a successful exit. The final messages fit the normal check and fallback both failing. The video does not identify the rejected image, establish that an HFS check ran or diagnose disk corruption.
+
+The G4 verified its recovery copy, 331 references, 40 scalar checks and the normal branch to `0x8194` before startup. The private boot suite passed 265 tests. After the halt, the G4 reported `S1500 STATUS BASELINE` on the same FireWire test volume. This confirms the supervisor is back in place and the trial paths are clear. Filesystem health remains unverified. The [offline model](diagnostics/boot1500.py) and [tests](diagnostics/test_boot1500.py) use synthetic inputs.
+
+## 14.7.5 StartupArgs
+
+The G4 matched both argument vectors and both System mode outcomes. The FireWire volume had `sysctl.conf` and `rc.netboot`. The survey found no `rc.cdrom`, `rc.server` or `fstab`. File presence alone does not establish which commands ran.
+
+## 14.5.0 NormalMap
+
+The G4 matched four modeled routes. Normal mode selected the queue call at `0x8194` in the template and the hold at `0x811c` in the previous diagnostic. Both single-user cases selected `0x805c`.
+
+## 14.2.5 ConfigMap
+
+The G4 matched 15 simulated file paths and resolved the next stat argument to `/etc/rc.cdrom`. The model left settings untouched.
+
 ## 14.0.0 IPv6Boot
 
 **The 800 MHz iBook G3 displayed `6G UP HOLD` for 30 seconds.** With root mounted read-only, the keyboard shell reported PID 3, parent 2, `tty=111` and stderr PID 3. It accepted `ok` and logged out. The G4 subsequently reported **`S1400 STATUS BASELINE`** on the FireWire test SSD.

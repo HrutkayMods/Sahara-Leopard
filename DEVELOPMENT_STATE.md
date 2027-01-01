@@ -4,11 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **[14.0.0 IPv6Boot](CHANGELOG.md#1400-ipv6boot) passed on the iBook.** PID 3 under PID 2 accepted `ok` and logged out. `6G UP HOLD` lasted 30 seconds. The IPv6 socket, flags query and close succeeded. No live address or traffic test. Private ZIP SHA-256 `6bd90504a536bf246fe1c950cd1e9c70180f5d3cd33d856abe01d7dd54fb27dd`, 240 offline tests.
-- **Recovery confirmed.** The G4 reported `S1400 STATUS BASELINE` on the FireWire test SSD. Keep the backup disconnected, retain the Desktop recovery copy and preserve the original 5.1.0 helper. Keep 13.0.0 as the IPv4 control and use the corrected r2 kit for 12.0.0.
-- **G4 checks confirmed through [13.7.5](CHANGELOG.md#1375-ipv6address).** The template proposes `127.0.0.1/8` and `::1/128`, then `fopen("/etc/sysctl.conf", "r")`. No settings were applied.
-- **Pending G4 test.** Private `Sahara-Leopard-14.2.5-ConfigMap.zip` SHA-256 `1b3a3d4dd312ec23585ce28a18d8d7481bdafe236a0afed522531dab2ec33570` passed 375 offline tests. Trace file handling and resolve the next stat argument from the template. No iBook boot or live configuration access is needed.
-- Keep [11.0.0](CHANGELOG.md#1100-scalarboot) as the scalar startup control and 9.7.5 as the last supervised pass.
+- **[15.0.0 VerboseBoot](CHANGELOG.md#1500-verboseboot) reached normal System bootstrap and halted.** The recording shows PID 1, four matched arguments, `/s400/launchctl` loading, repeated CPU-subtype errors around the sysctl helper, two more loader errors, `fsck failed!` and `CPU halted`. The failing image and filesystem condition are unknown. Private ZIP SHA-256 `3cdf6d4daa8b0558cb1c1a89abbef656ff2ec779f41dbb6696b1f6749a15be93`, 265 offline tests.
+- **Recovery confirmed.** The separate G4 status report after the boot shows `S1500 STATUS BASELINE` on the FireWire test SSD. Restoring the supervisor cannot undo other writes. Preserve the offline backup, Desktop recovery copy and original 5.1.0 helper.
+- **Next G4 check.** Private `Sahara-Leopard-15.2.5-HelperMap.zip` SHA-256 `b028233b4dc963b479bcd975e426506d538962bed091656031ce2c0ad88b7d59` passed 450 offline tests. Inspect helper images and candidate libraries without executing them. Keep the filesystem check intact.
+- The G4 completed [14.2.5](CHANGELOG.md#1425-configmap), [14.5.0](CHANGELOG.md#1450-normalmap) and [14.7.5](CHANGELOG.md#1475-startupargs). Keep 14.0.0 as the single-user IPv6 control, 11.0.0 as the scalar control and 9.7.5 as the last supervised pass.
 
 ## Project purpose and test architecture
 
@@ -26,7 +25,7 @@ The standalone Sahara console supervisor currently provides the known recovery b
 ## Development and publication rules
 
 - Pause only when the next row or live output group would exceed 46 lines. Count wrapped rows, child output and expected warnings. Avoid forced stops between phases.
-- Publish GitHub updates only after a hardware-confirmed major version (X.0.0). Include intermediate results in that update. The next publication after 14.0.0 is 15.0.0.
+- Publish GitHub updates only after a hardware-confirmed major version (X.0.0). Include intermediate results in that update. The next publication after 15.0.0 is 16.0.0.
 - After confirmed 6.0.0, target 25 offline development tests/iterations between real G3 hardware checkpoints, unless an experiment needs earlier targeted hardware verification. Track actual individual test counts separately from the number of development steps.
 - Keep the project public, preserve the existing README credits, and keep the published source free of Apple executables, OS images and raw memory dumps.
 - Keep the checkpoint package README first, include copy/paste commands, preserve short stage directories and check commands (`s<number>`, `c.sh`, `c`) and simple y/n prompts where applicable.
