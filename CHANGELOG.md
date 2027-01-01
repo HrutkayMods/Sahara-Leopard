@@ -2,6 +2,23 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 12.5.0 HostnameMap
+
+**The G4 matched the proposed hostname to `CTL_KERN/KERN_HOSTNAME`.** The original launchctl template builds address `0xbff8` in r9. The instructions at `0x8040` through `0x804c` copy the two words `(1, 10)` to SP+64 and SP+68. The proposed value at `0xb9b4` is `localhost` plus its terminating NUL, ten bytes in total. These are static arguments from the local image. The G4 never applied them.
+
+| Simulated sysctl return | Boundary reached |
+| --- | --- |
+| −1 | Stopped at `0x8314` before the local call to `0x6490` |
+| 0 | Prepared `lo0` with zero padding, assuming r31 stayed zero. Stopped at `0x8354` before `socket(2, 2, 0)` |
+
+The G4 verified the recovery copy twice, matched the earlier 256 exit cases and five queue paths, and printed `S1250 END`. The scanner made no signal, sysctl or network calls. The private kit passed 250 offline tests. The [public model](diagnostics/hostname1250.py) and [50 tests](diagnostics/test_hostname1250.py) use synthetic inputs for both G4 checkpoints. Compare the [kernel name definitions](https://github.com/apple-oss-distributions/xnu/blob/xnu-1228.15.4/bsd/sys/sysctl.h) and Apple's [loopback setup](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L2665-L2676).
+
+## 12.2.5 SignalMap
+
+The G4 traced the original `signal(15, 1)` request at `0x82a4`. A simulated error stopped at `0x82cc` before the local call. Three simulated success cases reached the six arguments for `sysctl` at `0x82ec`. The scanner matched the proposed value to `localhost` but had yet to resolve the pair at SP+64. In 12.5.0 the scanner followed the two loads in the current stack frame.
+
+The recovery copy matched twice. The report reached `S1225 END` without changing signal handling or system settings. The kit passed 225 offline tests. See Apple's [corresponding startup sequence](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L1390-L1408).
+
 ## 12.0.0 QueueBoot
 
 **The iBook reached `QTS CLOSED HOLD` and remained there for at least 30 seconds.** The startup marker matched all five arguments. The console showed a read-only root and shell PID 3 under parent PID 2 with `tty=111`. The shell accepted `ok` and logged out.

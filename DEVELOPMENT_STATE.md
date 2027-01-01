@@ -4,11 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **[12.0.0 QueueBoot](CHANGELOG.md#1200-queueboot) reached `QTS CLOSED HOLD` on the iBook.** The photo shows PID 3 under PID 2 and the operator confirmed a hold of at least 30 seconds. This verifies zero exit, two event registrations and successful close in the bounded trial. It does not establish delivery, signal disposition changes or service startup.
-- **Recovery verified.** A separate read-only G4 status report after the trial showed `S1200 STATUS BASELINE` on the FireWire test SSD. Keep the independent backup and G4 recovery copy.
-- Private corrected kit `Sahara-Leopard-12.0.0-QueueBoot-r2.zip` SHA-256 `42f4e2348fb40a8802742334b2cd439ba071c954dbd2ca54ef68045cd138d480` passed 190 offline tests. The first checker generated a wrong 5.1.0 reference. Preserve the original SSD files. The two revisions share the same boot helper.
-- [11.7.5 QueuePair](CHANGELOG.md#1175-queuepair) passed on the G4. Keep [11.0.0](CHANGELOG.md#1100-scalarboot) as the scalar startup control and 9.7.5 as the last supervised pass.
-- Next is the private G4-only 12.2.5 SignalMap check, pending hardware results. Its 225 offline tests passed. SHA-256 `26bed4080924d2388101284b6d865aed7a752c5044405119b06dea61cd4a8c30`. Model the original signal return paths and inspect the proposed sysctl arguments without applying either operation.
+- **[12.5.0 HostnameMap](CHANGELOG.md#1250-hostnamemap) passed on the G4.** The static pair at `0xbff8` matched `(1,10)` and the proposed hostname was `localhost`. The success model stopped before the first socket. [12.2.5 SignalMap](CHANGELOG.md#1225-signalmap) established the signal and sysctl arguments. Neither check changed host settings. Private 12.5.0 ZIP SHA-256 `eed2e432fd220288efbd77117ddf080c54587f7ab284f5fde71358e95aa27608`, 250 offline tests.
+- **Last iBook boot and recovery.** [12.0.0 QueueBoot](CHANGELOG.md#1200-queueboot) reached `QTS CLOSED HOLD` for at least 30 seconds. The G4 confirmed `S1200 STATUS BASELINE`. Keep the backup and G4 recovery copy. Preserve the original 5.1.0 helper. Use only the corrected private QueueBoot-r2 kit, SHA-256 `42f4e2348fb40a8802742334b2cd439ba071c954dbd2ca54ef68045cd138d480`.
+- **Pending G4 test.** Private `Sahara-Leopard-12.7.5-LoopbackMap.zip` SHA-256 `9f194f0625a15152bb3ffa478aa5ea3eef04ddb73c27d5c1a646d75016fed0a2` passed 275 offline tests. Check the first interface flags query and six modeled paths. No live socket, interface operation or iBook boot is required.
+- Keep [11.0.0](CHANGELOG.md#1100-scalarboot) as the scalar startup control and 9.7.5 as the last supervised pass.
 
 ## Project purpose and test architecture
 

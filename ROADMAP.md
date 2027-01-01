@@ -70,7 +70,11 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 The G4 verified the restored supervisor after the trial. Retain the 11.0.0 control.
 
-1. Use the read-only 12.2.5 model to trace the original signal call and its error path. Inspect the arguments at the system configuration boundary without changing signal handling, system settings or network interfaces.
+## 12.5.0 hostname and loopback preparation
+
+[SignalMap](CHANGELOG.md#1225-signalmap) and [HostnameMap](CHANGELOG.md#1250-hostnamemap) traced the proposed hostname setting on the G4. A simulated success reached the first IPv4 datagram socket request. No interface was configured.
+
+1. Check the first `lo0` flags request in the 12.7.5 G4 model. Separate socket failure, query failure and query success. Inspect the subsequent branches before considering a live test.
 2. Keep service startup disabled while investigating the earlier reboots. Compare Apple's [console setup](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L1337-L1372) and [fatal-signal handler](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchd.c#L183-L242) with the local results.
 
 The cause of the 1.70 reboot also remains unresolved.
