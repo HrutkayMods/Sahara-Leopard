@@ -2,6 +2,28 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 10.5.0 WaitPaths
+
+**The G4 identified two separate ways into vector code in PID 1.** The restored FireWire volume and recovery copy passed the read-only checks. The analysis used the same reconstructed launchd image as 9.5.0 and reproduced the 10.0.0 launchctl digest.
+
+| Condition modeled in launchd | Local route |
+| --- | --- |
+| The flag tested at `0xca0c` is set | The branch at `0xca10` falls through to the first clear at `0xca18`, skipping `wait4`. |
+| `wait4` returns −1 | After two calls assumed to return, the error path reaches the second clear at `0xcc00`. |
+| `wait4` returns 0, 1, 3 or 42 | The branch at `0xcbc4` jumps to `0xcc34`, past both clears. |
+
+Each clear uses `vxor` and four `stvx` stores. With a 16-byte-aligned stack the vector stores cover 64 bytes starting at SP+80. Two scalar stores finish the 72-byte region. The paths write different status values at SP+56, zero and 11 respectively. Three VRSAVE accesses at `0xc8e8`, `0xc8f4` and `0xcee0` warrant a separate review.
+
+This pattern fits the anonymous-job and failed-wait cases in Apple's [job_reap](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchd_core_logic.c#L2165-L2197). The source is a comparison. The actual iBook path, signal and reboot caller remain unknown. The PID 3 printed by launchctl in 10.0.0 belongs to a different wait in PID 2.
+
+The private package passed 100 offline checks, including 25 new [synthetic tests](diagnostics/test_event1050.py) for the [branch model](diagnostics/event1050.py). The G4 finished with `S1050 END`. Neither G4 review installed a startup image.
+
+## 10.2.5 EventMap
+
+The read-only G4 scan covered 25,715 PPC32 words. It found two opcode-4 candidates and eight vector stores in launchd. A possible 16-step path connected the return from `wait4` at `0xcbc0` to `0xcc00`. The scan also found a possible route from the handler candidate at `0x7068` to the reboot call at `0x7184`. The event search reached its limit on some paths and left indirect targets unresolved.
+
+The reconstructed 10.0.0 launchctl trace had no vector matches in its instruction portion. Missing crash metadata on read-only root cannot rule out a fault. The package passed 75 offline tests and the G4 reached `S1025 END`.
+
 ## 10.0.0 BootReturn
 
 **The startup parent collected PID 3 and reported it over a freshly opened console. The hold remains unconfirmed.** The iBook recording shows all five bootstrap arguments matched. The helper and shell reported PID 3 under PID 2 with terminal flags 111. The shell accepted `ok` and logged out.

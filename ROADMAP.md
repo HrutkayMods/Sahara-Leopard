@@ -52,7 +52,11 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [9.7.5](CHANGELOG.md#975-freshconsole) verified fresh output under supervision. [10.0.0](CHANGELOG.md#1000-bootreturn) confirmed the startup parent could collect PID 3 and report it over a new console descriptor. The G4 confirmed the restored baseline after the reboot.
 
-1. Check which G3-incompatible instruction candidates are reachable from PID 1 event and child-wait paths. Review all three direct reboot sites on the G4 with no startup changes.
+## 10.5.0 child cleanup
+
+[EventMap](CHANGELOG.md#1025-eventmap) found two groups of vector instructions in launchd. [WaitPaths](CHANGELOG.md#1050-waitpaths) separated the flag-controlled route from the wait error route. Both remain possible explanations for the reboot.
+
+1. Compare a scalar version of each memory clear with the original across aligned stack frames. Verify the status word, surrounding bytes, registers and return point. Inspect the three VRSAVE accesses independently before considering a startup change.
 2. Before another live test, separate exit-status verification and sleep progress into distinct observations. A matching wait PID alone leaves both open.
 3. Keep service startup disabled while investigating the reboot. Compare Apple's [console setup](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L1337-L1372) and [fatal-signal handler](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchd.c#L183-L242) with the local results.
 

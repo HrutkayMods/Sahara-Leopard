@@ -4,7 +4,11 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[10.0.0 · The startup parent reported the shell PID after logout](CHANGELOG.md#1000-bootreturn)**
+**[10.5.0 · The G4 identified two AltiVec blocks in launchd](CHANGELOG.md#1050-waitpaths)**
+
+One block can run without calling `wait4`. The other follows a failed wait. We’re checking whether the G3 can run this routine using ordinary PowerPC stores. Neither block has been observed executing on the iBook.
+
+**[Last iBook boot · 10.0.0](CHANGELOG.md#1000-bootreturn)**
 
 The iBook accepted `ok` in a single-user shell. After logout, launchctl opened a fresh console and printed the matching wait result, PID 3. The iBook rebooted before we could confirm exit 46 and all five sleeps. The G4 subsequently verified the recovery baseline.
 
@@ -38,7 +42,7 @@ In the earlier tests below, the Sahara supervisor stays at PID 1. Each of these 
 
 ## Explore the source
 
-The [10.0.0 offline model](diagnostics/boot1000.py) and [tests](diagnostics/test_boot1000.py) show why the wait PID alone cannot establish the exit status. The [PowerPC path analysis](diagnostics/path950.py) and [synthetic tests](diagnostics/test_path950.py) cover the G4 investigation through 9.5.0. The [offline PowerPC model](diagnostics/loop700.py) and [instruction tests](diagnostics/test_loop700.py) cover the supervised keyboard parents through 8.5.0. The [console comparison](diagnostics/README.md#140-consolecompare), [handoff](diagnostics/README.md#130-consolehandoff) and [guarded checkpoints](diagnostics/README.md#private-queue-checkpoints) answer different questions. The hardware log separates iBook results from G4 preparation and offline checks.
+The [10.5.0 branch model](diagnostics/event1050.py) and [tests](diagnostics/test_event1050.py) distinguish the possible paths in PID 1. The [10.0.0 offline model](diagnostics/boot1000.py) and [tests](diagnostics/test_boot1000.py) show why the wait PID alone cannot establish the exit status. The [PowerPC path analysis](diagnostics/path950.py) and [synthetic tests](diagnostics/test_path950.py) cover the G4 investigation through 9.5.0. The [offline PowerPC model](diagnostics/loop700.py) and [instruction tests](diagnostics/test_loop700.py) cover the supervised keyboard parents through 8.5.0. The [console comparison](diagnostics/README.md#140-consolecompare), [handoff](diagnostics/README.md#130-consolehandoff) and [guarded checkpoints](diagnostics/README.md#private-queue-checkpoints) answer different questions. The hardware log separates iBook results from G4 preparation and offline checks.
 
 | Area | What you'll find |
 | --- | --- |

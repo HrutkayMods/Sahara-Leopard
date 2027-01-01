@@ -4,10 +4,11 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
+- **10.5.0 WaitPaths completed on the G4.** [EventMap and WaitPaths](CHANGELOG.md#1050-waitpaths) are read-only results. Private `Sahara-Leopard-10.5.0-WaitPaths.zip` SHA-256 `4dd617999e919bf773dd81b9719747a213fff2fdcfdf2ff54077e0d8588de16c` passed 100 offline tests. The G4 verified the recovery copy and the PID 1 and 2 reconstructions. Only the modeled −1 result among the five samples reaches the second vector clear. The first can bypass the wait.
 - **10.0.0 BootReturn reported the matching wait PID on the iBook, then rebooted.** The [hardware log](CHANGELOG.md#1000-bootreturn) records the video evidence. S1002 printed 3 through the new descriptor. S1003 and STOP were absent. Exit 46, the number of sleeps, the hold and the reboot caller remain unresolved.
 - The post-trial G4 status check confirmed `S1000 STATUS BASELINE`. Preserve the G4 recovery copy and the private package `Sahara-Leopard-10.0.0-BootReturn.zip` SHA-256 `9ff1b2f82f5d4f3452828fe16e3867964ebfee4c0964cfb4895b22df6caa7497`. The package passed 115 offline tests.
 - Last supervised pass was 9.7.5 FreshConsole, 14/14 on hardware and 428 offline tests. The 9.5.0 G4 analysis identified a possible launchd fatal-signal path. Timing alone cannot identify a signal.
-- Next is a read-only G4 review of PID 1 event handling and reboot paths. Keep the supervisor in place. A future live trace should distinguish status acceptance from sleep progress.
+- Next is 10.7.5 ScalarCheck, pending G4 verification. Compare both clears against scalar stores in memory and inspect VRSAVE setup and restoration. Leave the supervisor installed. A future live trace should distinguish status acceptance from sleep progress.
 
 ## Project purpose and test architecture
 
