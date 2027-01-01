@@ -48,9 +48,13 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [ConsoleMap](CHANGELOG.md#925-consolemap) and [PathCheck](CHANGELOG.md#950-pathcheck) connected two observations to the 9.0.0 images. The child replaces the console on the modeled shell path. PID 1 has a possible fatal-signal route to reboot after three seconds. The recording alone cannot identify the caller.
 
-1. Keep the restored supervisor and recovery copy intact. Rehearse reporting the wait result over a freshly opened console in 9.7.5. Close only the test parent's own output and keep the original recovery shell connected.
-2. Use the rehearsal to design separate observations of the wait return and output failure. Preserve the shutdown diagnostics and keep ordinary services disabled.
-3. Before another PID 1 attempt, establish how to distinguish a fatal signal from other reboot paths. Compare Apple's [console setup](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L1337-L1372) and [fatal-signal handler](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchd.c#L183-L242) with the local results.
+## 10.0.0 post-logout reporting
+
+[9.7.5](CHANGELOG.md#975-freshconsole) verified fresh output under supervision. [10.0.0](CHANGELOG.md#1000-bootreturn) confirmed the startup parent could collect PID 3 and report it over a new console descriptor. The G4 confirmed the restored baseline after the reboot.
+
+1. Check which G3-incompatible instruction candidates are reachable from PID 1 event and child-wait paths. Review all three direct reboot sites on the G4 with no startup changes.
+2. Before another live test, separate exit-status verification and sleep progress into distinct observations. A matching wait PID alone leaves both open.
+3. Keep service startup disabled while investigating the reboot. Compare Apple's [console setup](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L1337-L1372) and [fatal-signal handler](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchd.c#L183-L242) with the local results.
 
 The cause of the 1.70 reboot also remains unresolved.
 

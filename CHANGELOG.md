@@ -2,6 +2,26 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 10.0.0 BootReturn
+
+**The startup parent collected PID 3 and reported it over a freshly opened console. The hold remains unconfirmed.** The iBook recording shows all five bootstrap arguments matched. The helper and shell reported PID 3 under PID 2 with terminal flags 111. The shell accepted `ok` and logged out.
+
+| Time from start of recording | Visible evidence |
+| --- | --- |
+| 0.00 s | The first frame already shows logout and `S1002 got 0x00000003`. |
+| 2.80 s | Disk syncing and process termination first appear. |
+| 3.43 s | The console displays `continuing`. |
+| 3.47 s | The console displays `done` and `MACH Reboot`. |
+| 3.53 s | The display goes dark. |
+
+The interval from logout to shutdown cannot be timed exactly from this clip. S1002 prints the saved wait return **before** the status and guard checks. Neither S1003 nor an explicit STOP appears. The video does not prove exit 46, a sleep count, a signal or which process requested the reboot. A subsequent G4 status check of the FireWire test volume reported `S1000 STATUS BASELINE`.
+
+The private package passed 115 offline tests. The [public parent model](diagnostics/boot1000.py) and [19 tests](diagnostics/test_boot1000.py) reproduce the same first marker under different exit statuses and sleep outcomes.
+
+## 9.7.5 FreshConsole
+
+The supervised iBook test passed 14/14. PID 12 under parent 11 accepted `ok`. After collecting the child, the parent closed just its own stdout, verified EBADF and reopened the console. S972 reported the matching PID `0x0000000c`, S973 confirmed three sleeps, and the parent returned 97. The outer terminal and read-only mounts verified. The shell prompt returned without an intermediate photo pause. The private suite passed 428 offline tests.
+
 ## 9.5.0 PathCheck
 
 **The G4 matched both 9.0.0 preflight hashes and verified the recovery copy twice.** It reconstructed the two images in memory from the restored FireWire disk. The results describe possible execution paths. The iBook has not repeated the boot trial.

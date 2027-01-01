@@ -4,10 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **9.5.0 PathCheck completed on the G4.** [Hardware log](CHANGELOG.md#950-pathcheck). The in-memory 9.0.0 images matched preflight. Console replacement and a possible SIGILL handler route to reboot are separate leads. The live wait, signal and reboot caller remain unknown.
-- Private package `Sahara-Leopard-9.5.0-PathCheck.zip` SHA-256 `0b6c6874601369a4108a55c7832ea7a4567d44b239c84da400dd090b7531e369`. The suite passed 50 offline tests. Earlier 9.2.5 located the calls on the G4.
-- Last iBook boot was 9.0.0. The shell accepted input and the hold failed. The subsequent G4 status confirmed `S900 STATUS BASELINE`. Keep the 9.0.0 recovery tools and G4 Desktop backup. Last supervised pass was 8.7.5 WaitTrace, 14/14.
-- Next is 9.7.5 FreshConsole under the restored supervisor. After collecting the keyboard child, close only the test parent's stdout, verify EBADF, then reopen the console for the wait and sleep markers. The private ZIP passed 428 offline tests. SHA-256 `ea9aedef8dba4dd4bd8fa04de5121ad5439c48e830acf3981271a9bdc74d5f24`. Hardware result pending. Keep the boot chain unchanged.
+- **10.0.0 BootReturn reported the matching wait PID on the iBook, then rebooted.** The [hardware log](CHANGELOG.md#1000-bootreturn) records the video evidence. S1002 printed 3 through the new descriptor. S1003 and STOP were absent. Exit 46, the number of sleeps, the hold and the reboot caller remain unresolved.
+- The post-trial G4 status check confirmed `S1000 STATUS BASELINE`. Preserve the G4 recovery copy and the private package `Sahara-Leopard-10.0.0-BootReturn.zip` SHA-256 `9ff1b2f82f5d4f3452828fe16e3867964ebfee4c0964cfb4895b22df6caa7497`. The package passed 115 offline tests.
+- Last supervised pass was 9.7.5 FreshConsole, 14/14 on hardware and 428 offline tests. The 9.5.0 G4 analysis identified a possible launchd fatal-signal path. Timing alone cannot identify a signal.
+- Next is a read-only G4 review of PID 1 event handling and reboot paths. Keep the supervisor in place. A future live trace should distinguish status acceptance from sleep progress.
 
 ## Project purpose and test architecture
 
@@ -17,7 +17,7 @@ The standalone Sahara console supervisor currently provides the known recovery b
 
 ## Open issues / next direction
 
-- Both 5.0.0 and 9.0.0 rebooted after logout. Establish whether the startup parent can still report after console setup and whether PID 1 entered an error path before attempting normal services.
+- The fresh console restored visibility of the wait result in 10.0.0. Determine whether PID 1 entered an error path before attempting normal services.
 - The cause of the 1.70 PID 1 trial reboot remains unidentified. General command entry, job control, native service startup, login and graphical desktop remain unverified.
 - Keep root read-only and service callbacks disabled for diagnostic runs; keep a recoverable G4 baseline and verify restoration after startup trials. Retain regression checks and do not sacrifice a working system for an experiment.
 - Later work: isolated service startup and writable-filesystem requirements, login and graphics; only then broader G3/Old World ROM and PCI-only hardware research.
