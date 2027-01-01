@@ -2,6 +2,27 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 4.6.0 DirectConsole
+
+**14 of 14 matched on the iBook G3.** DirectConsole ran the keyboard shell in the foreground without capturing its output. The test shell closed descriptors 3 and 4 in each direct child. S457 compared the captured file case automatically. For S458 the console photo showed both the helper and Bash printing `0000002d`, matching decimal PID 45 on stdout and stderr.
+
+| Check | Input | Child PID | Parent PID | Terminal flags for stdin, stdout, stderr | Expected and observed status |
+| --- | --- | ---: | ---: | --- | ---: |
+| S457 | File | 41 | 2 | `000` | 45 |
+| S458 | Keyboard | 45 | 2 | `111` | 46 |
+
+Typing `ok` returned control to PID 2. S459 verified terminal flags `111` and unchanged read-only mounts. Both build checks returned 41 on `9L31b`. Job control remained unavailable. The restored supervisor stayed at PID 1. This test did not start services.
+
+The three private test packages passed 66 offline tests in total. These used temporary files, simulated loader records, host Bash and a PowerPC instruction model. The table records the separate iBook run.
+
+## 4.5.0 ConsoleIO
+
+**14 of 14 matched.** ConsoleIO stopped before shell launch when its report descriptor was closed. With descriptor 3 available, file input reported PID 42 and terminal flags `010`. Keyboard input reported PID 46 and `111`. Both output streams showed PID 46 and the parent received zero. Mounts stayed read-only.
+
+## 4.4.0 RelayReturn
+
+**14 of 14 matched.** RelayReturn preserved PID 34 across the keyboard handoff and returned zero. PID 38 returned the intended 41. PID 42 reached file EOF and returned zero. A fresh launch used PID 46 and also returned zero. All four children reported parent PID 2. Read-only mounts were unchanged.
+
 ## 4.3.0 NativeRelay
 
 **14 of 14 matched on the iBook G3.** The [PowerPC helper](diagnostics/s430/) required the single login argument observed during the 4.0.0 handoff. S427 rejected `sh` without the dash. S428 and S429 accepted `-sh`, recorded the helper PID and compared it with the PID reported by Bash after exec.

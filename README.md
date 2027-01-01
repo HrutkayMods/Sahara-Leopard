@@ -4,13 +4,13 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[4.3.0 · NativeRelay preserved the process ID from the PowerPC helper into an interactive login shell](CHANGELOG.md#430-nativerelay)**
+**[4.6.0 · DirectConsole verified the PowerPC handoff on the iBook G3 console](CHANGELOG.md#460-directconsole)**
 
-On the 800 MHz iBook G3, the helper handed control to Bash twice. File input used PID 41. Keyboard input used PID 45. Both shells returned zero to the waiting parent, which verified that the root was still read-only.
+The helper and the interactive login shell both reported PID 45. The shell read keyboard input and printed to both output streams with the extra reporting descriptors closed. PID 2 resumed, verified the read-only mounts and returned to the Sahara prompt. All 14 checks matched.
 
-The [4.0.0 startup trial](CHANGELOG.md#400-boothandoff) reached a diagnostic in the login shell’s place. After the G4 restored the Sahara supervisor, [4.1.0](CHANGELOG.md#410-consoleshell) and [4.2.0](CHANGELOG.md#420-shellreturn) tested keyboard input and shell exits under PID 2. The 4.3.0 helper also ran under PID 2. An interactive shell from the modified startup path, normal service startup and the desktop remain untested.
+[4.4.0](CHANGELOG.md#440-relayreturn) checked shell exits and relaunches. [4.5.0](CHANGELOG.md#450-consoleio) verified the terminal streams using a separate reporting channel. These checks run under the restored Sahara supervisor. The [4.0.0 startup trial](CHANGELOG.md#400-boothandoff) reached a diagnostic in the shell’s place. An interactive shell from that startup path, normal service startup and the desktop remain untested.
 
-See the [console test guide](diagnostics/README.md#410-through-430) for the restored test volume and the [trial and recovery notes](diagnostics/s400/01-TRIAL-AND-RESTORE.txt) for the earlier boot experiment.
+This update records hardware results through 4.6.0. The [published console diagnostics](diagnostics/README.md#410-through-430) cover builds through 4.3.0.
 
 ## What runs on the iBook?
 
