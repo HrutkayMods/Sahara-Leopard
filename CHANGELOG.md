@@ -2,6 +2,33 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 16.0.0 SysctlProbe
+
+**The 800 MHz iBook G3 ran a private copy of Leopard’s `sysctl` under the restored Sahara supervisor.** The photograph shows shell PID 2 under PID 1, a read-only root and the following results.
+
+| Check | iBook result |
+| --- | --- |
+| Executable | `/s1600/sysctl` |
+| Libraries loaded from `/SaharaCompat07/patched` | `libgcc_s.1.dylib`, `libSystem.B.dylib` and `libmathCommon.A.dylib` |
+| `hw.cputype`, then `hw.cpusubtype` | `18`, then `9` |
+| Child exit and console | Status `0`, `S1600 END`, unchanged read-only mounts and return to `SaharaG3#` |
+
+The kernel printed `cs_invalid_page` messages for the mount listings and the private utility. The query completed. The trial changed the CPU subtype of a private PPC32 slice and used the Sahara library search path. It did not replace the stock tool or exercise settings writes, filesystem checks or a normal boot. The exact image rejected in 15.0.0 remains unidentified.
+
+The private suite passed 530 offline tests. The separate [public model](diagnostics/sysctl1600.py) has [25 synthetic tests](diagnostics/test_sysctl1600.py).
+
+## 15.7.5 SliceMatch
+
+On the G4, modeling subtype 0 for the five stock PPC32 helpers preserved the checked code and dependencies. Reversing that field reproduced all five source slices. The modeled `mount` matched the working SaharaMount24 slice byte for byte. For `sysctl`, `fsck` and `fsck_hfs`, the model found no excluded subtype with the Sahara library paths. Stock `libSystem.B.dylib` remained excluded. The mount tools have additional dependencies. No helper ran during this scan.
+
+## 15.5.0 SubtypeCheck
+
+The first G4 run stopped because its Python tuples lacked `index`. Revision 2 used a bounded scan and completed. The SSD loader contained a PowerPC table at slice offset 196104 with a 750 row of `(9, 0)`. All five stock helpers had subtype 10. The stock and working `mount` PPC32 slices differed only in this field. The stock libutil path was skipped.
+
+## 15.2.5 HelperMap
+
+The restored G4 test volume passed the supervisor checks. The scan inspected 15 images. Stock `sysctl`, `fsck`, `fsck_hfs`, `mount` and `mount_hfs` showed no selected vector or VRSAVE hits. This limited scan cannot establish full G3 compatibility.
+
 ## 15.0.0 VerboseBoot
 
 **The 800 MHz iBook G3 reached normal System bootstrap, then halted during the filesystem check stage.** This was a real startup attempt with no deliberate diagnostic hold.

@@ -84,8 +84,13 @@ The [14.2.5 through 14.7.5 G4 checks](CHANGELOG.md#1475-startupargs) identified 
 
 The G4 confirmed the restored supervisor with `S1500 STATUS BASELINE`. Keep the verified clone offline.
 
-1. Inspect the candidate `sysctl`, `fsck`, HFS and mount tools, their PPC32 slices and their library dependencies. Compare the actual disk layout with the search paths passed to the System child.
-2. Isolate the first incompatible image using read-only diagnostics. Keep filesystem checks intact. Establish disk health independently before retrying normal startup.
+## 16.0.0 supervised CPU query
+
+The G4 [identified the subtype mismatch](CHANGELOG.md#1550-subtypecheck) and [verified the mount comparison](CHANGELOG.md#1575-slicematch). The iBook then [ran a private sysctl](CHANGELOG.md#1600-sysctlprobe) with the three expected libraries and returned CPU values 18 and 9. The settings loop in normal startup remains untested with the private helper.
+
+1. Inspect how the stock `fsck` front end selects a filesystem helper. Map option handling, device access and child launch sites on the G4 before running a checker on the iBook.
+2. Verify the test volume independently before another normal startup. Preserve the filesystem check and the recovery path.
+3. Test the helper paths separately under the supervisor. Check which libraries the normal startup child actually inherits before attributing the 15.0.0 halt to a single file.
 
 The cause of the 1.70 reboot also remains unresolved.
 

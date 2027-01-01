@@ -4,10 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **[15.0.0 VerboseBoot](CHANGELOG.md#1500-verboseboot) reached normal System bootstrap and halted.** The recording shows PID 1, four matched arguments, `/s400/launchctl` loading, repeated CPU-subtype errors around the sysctl helper, two more loader errors, `fsck failed!` and `CPU halted`. The failing image and filesystem condition are unknown. Private ZIP SHA-256 `3cdf6d4daa8b0558cb1c1a89abbef656ff2ec779f41dbb6696b1f6749a15be93`, 265 offline tests.
-- **Recovery confirmed.** The separate G4 status report after the boot shows `S1500 STATUS BASELINE` on the FireWire test SSD. Restoring the supervisor cannot undo other writes. Preserve the offline backup, Desktop recovery copy and original 5.1.0 helper.
-- **Next G4 check.** Private `Sahara-Leopard-15.2.5-HelperMap.zip` SHA-256 `b028233b4dc963b479bcd975e426506d538962bed091656031ce2c0ad88b7d59` passed 450 offline tests. Inspect helper images and candidate libraries without executing them. Keep the filesystem check intact.
-- The G4 completed [14.2.5](CHANGELOG.md#1425-configmap), [14.5.0](CHANGELOG.md#1450-normalmap) and [14.7.5](CHANGELOG.md#1475-startupargs). Keep 14.0.0 as the single-user IPv6 control, 11.0.0 as the scalar control and 9.7.5 as the last supervised pass.
+- **[16.0.0 SysctlProbe](CHANGELOG.md#1600-sysctlprobe) passed on the iBook.** The restored supervisor ran the private helper under shell PID 2. Its three libraries loaded from SaharaCompat07, CPU values were 18 and 9, status was 0, and the read-only root check passed. The shell prompt returned. No PID 1 switch or restore was needed. Private `Sahara1600.zip` SHA-256 `71e919867efe2a10d1f04203a11c04f2b7005edbdaa016870467763ade09e279`, 530 offline tests. Keep `/s1600` as the supervised control.
+- **G4 evidence.** 15.2.5, 15.5.0-r2 and 15.7.5 confirmed the loader row and the mount control. Keep the tuple compatibility fix. Private sysctl PPC32 SHA-256 `7efb6a36102a6a66a776c06a6d3193e0edfc795e8e91486d568ca3017ee593a9`. Stock libSystem remains a candidate when the Sahara path is absent.
+- **Normal startup remains unresolved.** [15.0.0](CHANGELOG.md#1500-verboseboot) halted after subtype errors and `fsck failed!`. The G4 confirmed restoration. Keep 14.0.0 as the single-user IPv6 control and 11.0.0 as the scalar control. Preserve the offline backup, Desktop recovery copy and original 5.1.0 helper.
+- **Next G4 check.** 16.2.5 FsckMap is pending. Inspect the two filesystem tools without running them. Verify disk health independently before another normal boot.
 
 ## Project purpose and test architecture
 
@@ -25,7 +25,7 @@ The standalone Sahara console supervisor currently provides the known recovery b
 ## Development and publication rules
 
 - Pause only when the next row or live output group would exceed 46 lines. Count wrapped rows, child output and expected warnings. Avoid forced stops between phases.
-- Publish GitHub updates only after a hardware-confirmed major version (X.0.0). Include intermediate results in that update. The next publication after 15.0.0 is 16.0.0.
+- Publish GitHub updates only after a hardware-confirmed major version (X.0.0). Include intermediate results in that update. The next publication after 16.0.0 is 17.0.0.
 - After confirmed 6.0.0, target 25 offline development tests/iterations between real G3 hardware checkpoints, unless an experiment needs earlier targeted hardware verification. Track actual individual test counts separately from the number of development steps.
 - Keep the project public, preserve the existing README credits, and keep the published source free of Apple executables, OS images and raw memory dumps.
 - Keep the checkpoint package README first, include copy/paste commands, preserve short stage directories and check commands (`s<number>`, `c.sh`, `c`) and simple y/n prompts where applicable.
