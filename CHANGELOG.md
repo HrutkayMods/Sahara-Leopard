@@ -2,6 +2,24 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 11.5.0 QueueMap
+
+**The G4 decoded the first two event registrations in the original launchctl clean-exit path.** The read-only review matched the reconstructed 11.0.0 parent and all 256 modeled exit cases. Both simulated queue descriptors, 3 and 19, produced the same event fields.
+
+| Call site | Modeled request | Failure call site |
+| --- | --- | --- |
+| `0x8194` | Open a queue with `kqueue` | `0x81c0` |
+| `0x820c` | Add a one-shot timer with a 60-second interval | `0x8234` |
+| `0x8270` | Register a watch for signal 15, `SIGTERM` | `0x8298` |
+
+Each failure case reached a call to the local routine at `0x6490`. When both simulated registrations succeeded, the model stopped before `_signal` at `0x82a4`. The later `_sysctl` and network calls appear in the instruction listing only. The review did not open a queue, send a signal or start services. The layouts agree with Apple's [launchctl source](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L1387-L1410) and [event definitions](https://github.com/apple-oss-distributions/xnu/blob/xnu-1228.15.4/bsd/sys/event.h).
+
+The G4 verified the recovery copy twice and reached `S1150 END`. The package passed 175 offline checks. The public [queue model](diagnostics/queue1150.py) and [25 tests](diagnostics/test_queue1150.py) exercise synthetic inputs without registering events.
+
+## 11.2.5 ReturnMap
+
+The G4 completed the read-only comparison with `S1125 END`. Of 256 normal exit codes, only 0 reached the original queue call at `0x8194`. Codes 1 through 255, including 46 and 47, returned to the fork site at `0x8094`. The 11.0.0 diagnostic instead loops at `0x811c` after the final console write. Its reconstructed launchctl SHA-256 was `253eb5205965033fd1dc2af196d2a2994adbc5d936632680e9d270a0f13c42f0`. The package passed 150 offline checks.
+
 ## 11.0.0 ScalarBoot
 
 **The iBook operator reported `K12345 HOLD` after logout.** This is the first reported completion of all five sleep checks on the modified launchd startup path. In [10.0.0](#1000-bootreturn) the recording ended in a restart after the wait PID appeared.

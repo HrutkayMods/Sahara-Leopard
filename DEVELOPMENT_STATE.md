@@ -4,10 +4,11 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
+- **[11.5.0 QueueMap](CHANGELOG.md#1150-queuemap) completed on the G4.** Private `Sahara-Leopard-11.5.0-QueueMap.zip` SHA-256 `df14e35a2f452ef2da71b88d678e8d81bd39c45ff958da68c0b9e331010d1801` passed 175 offline checks. [ReturnMap](CHANGELOG.md#1125-returnmap) found that exit 0 alone reaches the original queue setup. QueueMap matched the timer and signal-watch arguments for both simulated descriptors. The G4 verified the recovery copy twice.
 - **[11.0.0 ScalarBoot](CHANGELOG.md#1100-scalarboot) reached `K12345 HOLD` on the iBook, per the operator.** This confirms the PID match, exit 46, five sleep returns and final guard checks. The operator observed at least 30 seconds at the marker, then powered off manually. The earlier reboot cause remains unresolved.
 - **Recovery verified.** A separate read-only G4 status report returned `S1100 STATUS BASELINE` on the FireWire test SSD. Preserve the G4 recovery copy.
 - Private `Sahara-Leopard-11.0.0-ScalarBoot.zip` SHA-256 `499e3dab55937103ae860afbab99bb9fd7e3de64bd713a3351d4c6b6de25e329` passed 140 offline tests. The [G4 comparison](CHANGELOG.md#1075-scalarcheck) passed 40 paired cases. The startup trial changed the clear loops, VRSAVE handling and console timing together.
-- Last supervised pass was 9.7.5 FreshConsole, 14/14. Next is 11.2.5 ReturnMap, a read-only G4 comparison of the 11.0.0 hold and the original exit 46 and exit 0 paths. Hardware review pending. Keep normal services disabled.
+- Last supervised pass was 9.7.5 FreshConsole, 14/14. Next is 11.7.5 QueuePair, pending G4 testing. Check both registrations in an isolated process on the G4 and close the queue before proceeding. Keep normal services disabled.
 
 ## Project purpose and test architecture
 
