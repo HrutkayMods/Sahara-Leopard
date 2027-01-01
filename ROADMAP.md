@@ -64,9 +64,14 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [ReturnMap](CHANGELOG.md#1125-returnmap) separated the original clean-exit route from the retry route. [QueueMap](CHANGELOG.md#1150-queuemap) matched the two event records in the clean-exit path and stopped before the signal handler change.
 
-1. Test the two registrations on a temporary G4 queue. Record the individual return values and confirm closure. Leave the signal disposition alone.
-2. Before another iBook startup trial, model a bounded path for both success and error returns. Keep 11.0.0 as the recovery control. Stop before signal changes, system configuration and network setup.
-3. Keep service startup disabled while investigating the earlier reboots. Compare Apple's [console setup](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L1337-L1372) and [fatal-signal handler](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchd.c#L183-L242) with the local results.
+## 12.0.0 queue registration on the G3
+
+[11.7.5](CHANGELOG.md#1175-queuepair) checked both registrations on the G4. [12.0.0](CHANGELOG.md#1200-queueboot) exercised them after a clean shell exit on the iBook. The queue closed before the 30-second hold. Delivery remains an independent question.
+
+The G4 verified the restored supervisor after the trial. Retain the 11.0.0 control.
+
+1. Use the read-only 12.2.5 model to trace the original signal call and its error path. Inspect the arguments at the system configuration boundary without changing signal handling, system settings or network interfaces.
+2. Keep service startup disabled while investigating the earlier reboots. Compare Apple's [console setup](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L1337-L1372) and [fatal-signal handler](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchd.c#L183-L242) with the local results.
 
 The cause of the 1.70 reboot also remains unresolved.
 

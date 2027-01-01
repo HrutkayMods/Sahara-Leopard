@@ -4,11 +4,11 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **[11.5.0 QueueMap](CHANGELOG.md#1150-queuemap) completed on the G4.** Private `Sahara-Leopard-11.5.0-QueueMap.zip` SHA-256 `df14e35a2f452ef2da71b88d678e8d81bd39c45ff958da68c0b9e331010d1801` passed 175 offline checks. [ReturnMap](CHANGELOG.md#1125-returnmap) found that exit 0 alone reaches the original queue setup. QueueMap matched the timer and signal-watch arguments for both simulated descriptors. The G4 verified the recovery copy twice.
-- **[11.0.0 ScalarBoot](CHANGELOG.md#1100-scalarboot) reached `K12345 HOLD` on the iBook, per the operator.** This confirms the PID match, exit 46, five sleep returns and final guard checks. The operator observed at least 30 seconds at the marker, then powered off manually. The earlier reboot cause remains unresolved.
-- **Recovery verified.** A separate read-only G4 status report returned `S1100 STATUS BASELINE` on the FireWire test SSD. Preserve the G4 recovery copy.
-- Private `Sahara-Leopard-11.0.0-ScalarBoot.zip` SHA-256 `499e3dab55937103ae860afbab99bb9fd7e3de64bd713a3351d4c6b6de25e329` passed 140 offline tests. The [G4 comparison](CHANGELOG.md#1075-scalarcheck) passed 40 paired cases. The startup trial changed the clear loops, VRSAVE handling and console timing together.
-- Last supervised pass was 9.7.5 FreshConsole, 14/14. Next is 11.7.5 QueuePair, pending G4 testing. Check both registrations in an isolated process on the G4 and close the queue before proceeding. Keep normal services disabled.
+- **[12.0.0 QueueBoot](CHANGELOG.md#1200-queueboot) reached `QTS CLOSED HOLD` on the iBook.** The photo shows PID 3 under PID 2 and the operator confirmed a hold of at least 30 seconds. This verifies zero exit, two event registrations and successful close in the bounded trial. It does not establish delivery, signal disposition changes or service startup.
+- **Recovery verified.** A separate read-only G4 status report after the trial showed `S1200 STATUS BASELINE` on the FireWire test SSD. Keep the independent backup and G4 recovery copy.
+- Private corrected kit `Sahara-Leopard-12.0.0-QueueBoot-r2.zip` SHA-256 `42f4e2348fb40a8802742334b2cd439ba071c954dbd2ca54ef68045cd138d480` passed 190 offline tests. The first checker generated a wrong 5.1.0 reference. Preserve the original SSD files. The two revisions share the same boot helper.
+- [11.7.5 QueuePair](CHANGELOG.md#1175-queuepair) passed on the G4. Keep [11.0.0](CHANGELOG.md#1100-scalarboot) as the scalar startup control and 9.7.5 as the last supervised pass.
+- Next is the private G4-only 12.2.5 SignalMap check, pending hardware results. Its 225 offline tests passed. SHA-256 `26bed4080924d2388101284b6d865aed7a752c5044405119b06dea61cd4a8c30`. Model the original signal return paths and inspect the proposed sysctl arguments without applying either operation.
 
 ## Project purpose and test architecture
 

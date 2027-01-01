@@ -2,6 +2,25 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 12.0.0 QueueBoot
+
+**The iBook reached `QTS CLOSED HOLD` and remained there for at least 30 seconds.** The startup marker matched all five arguments. The console showed a read-only root and shell PID 3 under parent PID 2 with `tty=111`. The shell accepted `ok` and logged out.
+
+| Marker | What the startup parent checked |
+| --- | --- |
+| `Q` | The returned PID matched the child, the raw wait status was zero, the guard was intact and a new queue opened. |
+| `T` | Registration of the 60-second one-shot timer returned zero. |
+| `S` | Registration of the SIGTERM watch returned zero. |
+| `CLOSED HOLD` | Close returned zero. The saved PIDs, status and guard still matched. |
+
+The trial retained the 11.0.0 scalar launchd changes. A bounded parent called the original imports with the two modeled records. The original service startup path stayed blocked. The queue was closed before the hold, so time spent at the marker cannot demonstrate event delivery. No signal was sent or handler changed by the probe. The separate G4 status report after the trial showed `S1200 STATUS BASELINE` on the FireWire test SSD.
+
+The first G4 check stopped at `s510/child` while still at baseline. A generator change had incorrectly applied the new exit status to the historical helper. Revision 2 restored exit 46 for that reference and retained exit 0 for the new helper. The revised kit passed 190 offline tests. The [public simulation](diagnostics/boot1200.py) and [25 tests](diagnostics/test_boot1200.py) use synthetic data and intercepted calls.
+
+## 11.7.5 QueuePair
+
+On the G4 a private queue opened as descriptor 3. Both registrations returned zero. After close the descriptor was unavailable and Python reported the same SIGTERM handler. The G4 verified the recovery copy twice, matched all 256 modeled shell exits and five queue paths, and reported `S1175 END`. No signal was sent and the test did not wait for timer delivery.
+
 ## 11.5.0 QueueMap
 
 **The G4 decoded the first two event registrations in the original launchctl clean-exit path.** The read-only review matched the reconstructed 11.0.0 parent and all 256 modeled exit cases. Both simulated queue descriptors, 3 and 19, produced the same event fields.
