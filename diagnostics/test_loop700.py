@@ -10,13 +10,15 @@ HISTORY={0x80b0:0x48001ba1,0x80b4:0x48000068,0x811c:0x38600001,
 def regions(data):
     return [("__text",0x8094,data)]
 
-def simulate(fork=81,wait=81,status=46<<8,sleeps=(0,0,0),ppid=2,pid=50,damage=None,write_error=-1,short=-1,keyboard=False,direct=False,branch=False,loop_return=False,inject=None,trace=None,exec_fail=False,fail=0,low=12,warm=False,first=77,reaped=77,initial=47<<8,early=None,twin=False):
+def simulate(fork=81,wait=81,status=46<<8,sleeps=(0,0,0),ppid=2,pid=50,damage=None,write_error=-1,short=-1,keyboard=False,direct=False,branch=False,loop_return=False,inject=None,trace=None,exec_fail=False,fail=0,low=12,warm=False,first=77,reaped=77,initial=47<<8,early=None,twin=False,after=False,second=False):
+    after=after or second
+    twin=twin or after
     warm=warm or twin
     loop_return=loop_return or warm
     branch=branch or loop_return
     direct=direct or branch
     keyboard=keyboard or direct
-    data=s.parent625(direct,branch,loop_return,warm,twin) if keyboard else s.lazy_code600()
+    data=s.parent625(direct,branch,loop_return,warm,twin,after,second) if keyboard else s.lazy_code600()
     regs=[0]*32
     regs[1]=0x800000+low
     mem={}
@@ -48,7 +50,10 @@ def simulate(fork=81,wait=81,status=46<<8,sleeps=(0,0,0),ppid=2,pid=50,damage=No
         elif op==36:
             mem[regs[a]+imm]=regs[d]
         elif op==32:
-            regs[d]=mem[regs[a]+imm]
+            if w==0x80640000:
+                assert second and regs[4]%4==0 and s.LAZY600_PC<=regs[4]<s.LAZY600_PC+len(data)-3
+                regs[d]=struct.unpack_from(">I",data,regs[4]-s.LAZY600_PC)[0]
+            else:regs[d]=mem[regs[a]+imm]
         elif op==11:
             cmp=regs[a]-imm
         elif op==31 and w&2047==0:
@@ -61,17 +66,19 @@ def simulate(fork=81,wait=81,status=46<<8,sleeps=(0,0,0),ppid=2,pid=50,damage=No
             target=pc+(((w&0x3fffffc)^0x2000000)-0x2000000)
             if w&1:
                 assert target in s.LAZY600_STUBS
-                fixed=warm and len(calls)<2
+                fixed=len(calls)>=5 if after else warm and len(calls)<2
                 if fixed:
-                    assert pc==[0x81fc,0x8218][len(calls)]
+                    if after:assert pc==[0x8208,0x8224][len(calls)-5]
+                    else:assert pc==[0x81fc,0x8218][len(calls)]
                 elif keyboard:
                     assert pc==(0x8094,0x80b0,0x80b8 if loop_return else 0x8120)[s.LAZY600_STUBS.index(target)]
                 assert regs[1]==0x800000-128
+                prefix=(["fork","wait"]+["sleep"]*3 if fixed else []) if after else (["fork","wait"] if warm and not fixed else [])
                 if target==s.LAZY600_STUBS[0]:
-                    assert calls==(["fork","wait"] if warm and not fixed else [])
+                    assert calls==prefix
                     calls.append("fork"); result=first if fixed else fork
                 elif target==s.LAZY600_STUBS[1]:
-                    assert calls==(["fork","wait","fork"] if warm and not fixed else ["fork"])
+                    assert calls==prefix+["fork"]
                     assert regs[3:6]==[first if fixed else fork,regs[1]+56,0]
                     assert mem[regs[4]]==-1
                     v=initial if fixed else status
@@ -80,7 +87,7 @@ def simulate(fork=81,wait=81,status=46<<8,sleeps=(0,0,0),ppid=2,pid=50,damage=No
                     calls.append("wait"); result=reaped if fixed else wait
                 else:
                     assert calls[:2]==["fork","wait"] and regs[3]==1
-                    assert out==(list((s.NOTES750 if twin else s.NOTES725 if warm else s.NOTES700 if loop_return else (s.NOTES675 if branch else s.NOTES650))[:1]) if direct else list((s.NOTES625 if keyboard else s.LAZY600_NOTES)[:2]))
+                    assert out==(list((s.NOTES800 if second else s.NOTES775 if after else s.NOTES750 if twin else s.NOTES725 if warm else s.NOTES700 if loop_return else (s.NOTES675 if branch else s.NOTES650))[:1]) if direct else list((s.NOTES625 if keyboard else s.LAZY600_NOTES)[:2]))
                     sites.append(pc)
                     result=sleeps[len(sites)-1]; calls.append("sleep")
                     if inject:inject(len(sites),regs,mem)
@@ -94,7 +101,10 @@ def simulate(fork=81,wait=81,status=46<<8,sleeps=(0,0,0),ppid=2,pid=50,damage=No
         elif w==0x44000002:
             if regs[0]==1:return regs[3],calls,out,sites
             if regs[0]==59:
-                assert keyboard and fork==0 and calls==(["fork","wait","fork"] if warm else ["fork"])
+                if second and len(calls)>1:
+                    assert first==0 and calls==["fork","wait","sleep","sleep","sleep","fork"]
+                else:
+                    assert keyboard and fork==0 and calls==(["fork","wait","fork"] if warm and not after else ["fork"])
                 if exec_fail:
                     pc=nxt
                     continue
@@ -375,3 +385,163 @@ class TwinWait(unittest.TestCase):
             old=HISTORY.copy()
             old[pc]^=4
             self.assertRaises(s.Stop,s.verify_loop700,regions(s.parent750()),old,True)
+
+HELD=["fork","wait","sleep","sleep","sleep"]
+ALL=HELD+["fork","wait"]
+AFTER_NOTES=list(s.NOTES775)
+
+def after_run(fresh=77,seen=77,code=47<<8,late=None,**kw):
+    return simulate(after=True,first=fresh,reaped=seen,initial=code,early=late,**kw)
+
+class AfterLogout(unittest.TestCase):
+    def test_01_order(self):
+        for lo in range(16):
+            self.assertEqual(after_run(low=lo),(77,ALL,AFTER_NOTES,[0x80b8]*3))
+    def test_02_single_new_fork(self):
+        trace=[]
+        self.assertEqual(after_run(trace=trace)[0],77)
+        path=[0x8094,0x80b0,0x8118]+[0x80b8,0x8124]*2+[0x80b8,0x80f0,0x8198,0x81b0,
+              0x81d4,0x8200,0x8208,0x8224,0x824c,0x8108,0x81d8]
+        self.assertEqual([a for a in trace if a in path],path)
+    def test_03_keyboard_child_first(self):
+        rc,calls,out,(path,argv,env)=after_run(fork=0)
+        self.assertEqual((rc,calls,out),("exec",["fork"],AFTER_NOTES[:1]))
+        self.assertEqual((path,argv),(b"/s775/relay",[b"/s775/relay"]))
+        self.assertEqual(env,simulate(twin=True,fork=0)[3][2])
+        self.assertEqual(after_run(fork=0,exec_fail=True)[0],71)
+    def test_04_fixed_child_never_executes_shell(self):
+        self.assertEqual(after_run(fresh=0),(47,HELD+["fork"],AFTER_NOTES[:2],[0x80b8]*3))
+    def test_05_keyboard_pid_gate(self):
+        for pid in (-1,0,77,82):
+            self.assertEqual(after_run(wait=pid)[:3],(88,HELD,AFTER_NOTES[:1]))
+    def test_06_keyboard_status_gate(self):
+        for status in (None,0,9,46,47<<8,46<<8|1):
+            self.assertEqual(after_run(status=status)[:3],(89,HELD,AFTER_NOTES[:1]))
+    def test_07_bad_context(self):
+        for kw in (dict(ppid=1),dict(ppid=3),dict(pid=2),dict(fail=20),dict(fail=39)):
+            self.assertEqual(after_run(**kw),(87,[],[],[]))
+        self.assertEqual(after_run(fork=-1)[:2],(87,["fork"]))
+    def test_08_interrupted_hold(self):
+        for n in range(3):
+            self.assertEqual(after_run(sleeps=[int(j==n) for j in range(3)])[:3],(90,HELD[:3+n],AFTER_NOTES[:1]))
+    def test_09_hold_damage(self):
+        for slot,rc in ((56,89),(60,95),(80,88),(84,88),(92,91)):
+            for at in (1,2,3):
+                def damage(i,r,m):
+                    if at==i:m[r[1]+slot]^=1
+                result,calls,out,_=after_run(inject=damage)
+                self.assertEqual((result,calls.count("fork"),out),(rc,1,AFTER_NOTES[:1]))
+    def test_10_write_gate(self):
+        for k in ("short","write_error"):
+            for i,calls in enumerate(([],HELD,ALL)):
+                self.assertEqual(after_run(**{k:i})[:2],(96+i,calls))
+    def test_11_fresh_fork_failure(self):
+        self.assertEqual(after_run(fresh=-1)[:3],(82,HELD+["fork"],AFTER_NOTES[:2]))
+    def test_12_fresh_wait_mismatch(self):
+        for pid in (-1,0,78,81):
+            self.assertEqual(after_run(seen=pid)[:3],(83,ALL,AFTER_NOTES[:2]))
+    def test_13_fresh_status_required(self):
+        for n in (None,0,47,9,46<<8,47<<8|1):
+            self.assertEqual(after_run(code=n)[:3],(84,ALL,AFTER_NOTES[:2]))
+    def test_14_duplicate_pid(self):
+        self.assertEqual(after_run(fresh=81,seen=81)[:3],(86,ALL,AFTER_NOTES[:2]))
+    def test_15_saved_keyboard_pid(self):
+        seen=[]
+        def inspect(r,m):seen.append((r[29],m[r[1]+84],m[r[1]+80],m[r[1]+56]))
+        self.assertEqual(after_run(late=inspect)[0],77)
+        self.assertEqual(seen,[(81,81,77,47<<8)])
+    def test_16_late_stack_changes(self):
+        for slot,rc in ((60,85),(80,83),(84,86),(56,84)):
+            def flip(r,m):m[r[1]+slot]^=1
+            self.assertEqual(after_run(late=flip)[:3],(rc,ALL,AFTER_NOTES[:2]))
+    def test_17_saved_register_damage(self):
+        def flip(r,m):r[29]^=1
+        self.assertEqual(after_run(late=flip)[0],86)
+    def test_18_no_pid_order_assumption(self):
+        for a,b in ((12,15),(99,8),(4,65540)):
+            self.assertEqual(after_run(fork=a,wait=a,fresh=b,seen=b)[0],77)
+    def test_19_old_routine_and_mode_guards(self):
+        self.assertEqual(hashlib.sha256(s.parent750()).hexdigest(),"9ea5aac5358a464dbdd45fe48c810c666a8c8385d641a010cbedf0d974b4d3f1")
+        self.assertRaises(s.Stop,s.parent625,True,True,True,True,False,True)
+        self.assertRaises(s.Stop,s.verify_loop700,regions(s.parent750()),HISTORY,True,True)
+    def test_20_reject_rerouted_followup(self):
+        for pc in (0x8194,0x8104,0x81d4,0x8200,0x8204,0x8208,0x8224,0x824c,0x8250,0x8254,0x8108,0x8110,0x8114):
+            b=bytearray(s.parent775())
+            struct.pack_into(">I",b,pc-0x8094,0x60000000)
+            self.assertRaises(s.Stop,s.verify_loop700,regions(b),HISTORY,True,True)
+
+SECOND_NOTES=list(s.NOTES800)
+
+def second_run(**kw):
+    return simulate(second=True,**kw)
+
+def check(data):
+    s.verify_second800(regions(data),data)
+
+class SecondShell(unittest.TestCase):
+    def test_01_order_and_alignment(self):
+        for n in range(16):
+            self.assertEqual(second_run(low=n),(80,HELD+["fork","wait"],SECOND_NOTES,[0x80b8]*3))
+    def test_02_keyboard_argv(self):
+        rc,calls,out,(path,argv,env)=second_run(fork=0)
+        self.assertEqual((rc,calls,out),("exec",["fork"],SECOND_NOTES[:1]))
+        self.assertEqual((path,argv),(b"/s800/relay",[b"/s800/relay"]))
+        self.assertEqual(env,simulate(after=True,fork=0)[3][2])
+    def test_03_second_argv(self):
+        rc,calls,out,(path,argv,env)=second_run(first=0)
+        self.assertEqual((rc,calls,out),("exec",HELD+["fork"],SECOND_NOTES[:2]))
+        self.assertEqual((path,argv),(b"/s800/again",[b"/s800/again"]))
+        self.assertEqual(env,second_run(fork=0)[3][2])
+        self.assertEqual(simulate(after=True,first=0)[0],47)
+    def test_04_exec_error_no_false_exit(self):
+        for kw in (dict(fork=0),dict(first=0)):
+            self.assertEqual(second_run(exec_fail=True,**kw)[0],71)
+        self.assertEqual(second_run(initial=71<<8)[0],84)
+    def test_05_keyboard_failure_prevents_second_shell(self):
+        for kw in (dict(fork=-1),dict(wait=-1),dict(status=None),dict(status=0),dict(damage=60),dict(short=1)):
+            rc,calls,out,_=second_run(**kw)
+            self.assertNotEqual(rc,80)
+            self.assertEqual(calls.count("fork"),1)
+            self.assertNotIn(SECOND_NOTES[2],out)
+    def test_06_hold_precedes_exec(self):
+        trace=[]
+        self.assertEqual(second_run(first=0,trace=trace)[0],"exec")
+        expected=[0x8094,0x80b0,0x80b8,0x80b8,0x80b8,0x8198,0x81b0,0x8208,0x8258,0x826c,0x827c]
+        self.assertEqual([n for n in trace if n in expected],expected)
+        for j in range(3):
+            self.assertEqual(second_run(sleeps=[int(i==j) for i in range(3)])[1].count("fork"),1)
+    def test_07_second_wait_requires_exact_status(self):
+        for n in (None,0,9,47,46<<8,47<<8|1,81<<8):
+            self.assertEqual(second_run(initial=n)[:3],(84,HELD+["fork","wait"],SECOND_NOTES[:2]))
+    def test_08_distinct_children(self):
+        self.assertEqual(second_run(reaped=81)[0],83)
+        self.assertEqual(second_run(first=81,reaped=81)[0],86)
+        self.assertEqual(second_run(first=90,reaped=90)[0],80)
+    def test_09_after_wait_guard(self):
+        for off,rc in ((60,85),(84,86),(80,83)):
+            def flip(reg,mem):mem[reg[1]+off]^=1
+            self.assertEqual(second_run(early=flip)[0],rc)
+    def test_14_previous_checkpoint(self):
+        self.assertEqual(hashlib.sha256(s.parent775()).hexdigest(),"c36ff88331606329d8e1d2cea1bffbffdcd18f80e4e6d7e639b56e9c8116a473")
+        self.assertRaises(s.Stop,s.parent625,True,True,True,True,True,False,True)
+        self.assertRaises(s.Stop,check,s.parent775())
+    def test_15_corrupted_dispatch(self):
+        for pc in (0x80a0,0x8214,0x8258,0x825c,0x8260,0x8264,0x8268,0x826c,0x8278,0x827c):
+            data=bytearray(s.parent800())
+            struct.pack_into(">I",data,pc-0x8094,0x60000000)
+            self.assertRaises(s.Stop,check,data)
+    def test_16_reject_swapped_paths(self):
+        data=s.parent800()
+        for name in (b"/s800/relay",b"/s800/again"):
+            self.assertRaises(s.Stop,check,data.replace(name,b"/s800/wrong"))
+        b=bytearray(data)
+        b[0x825c-0x8094:0x8260-0x8094]=data[0x8268-0x8094:0x826c-0x8094]
+        self.assertRaises(s.Stop,check,b)
+    def test_17_invalid_vectors(self):
+        for pc in (0x825c,0x8268):
+            data=s.parent800()
+            ptr=struct.unpack_from(">I",data,pc-0x8094)[0]&65535
+            for off,val in ((0,0),(0,0xffff),(4,1)):
+                b=bytearray(data)
+                struct.pack_into(">I",b,ptr-0x8094+off,val)
+                self.assertRaises(s.Stop,check,b)

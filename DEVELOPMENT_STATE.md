@@ -4,10 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **7.5.0 TwinWait passed 14/14 on the 800 MHz iBook G3.** The [hardware log](CHANGELOG.md#750-twinwait) covers this result and 7.2.5.
-- Private package `Sahara-Leopard-7.5.0-TwinWait.zip` SHA-256 `0b521c51ec757c2cf010db07d578bf98a520b12272bac9c68b2906418dd1f153`. Recover this ZIP or a newer private checkpoint before changing the installer. The private suite passed 277 offline tests. The [public model](diagnostics/loop700.py) now has 56 instruction tests.
-- G4 staging used `bash stage750.sh`. The G3 commands were `source /s750/c.sh` and `s750 c`. The separate fixed-child control returned 60. Parent 11 verified a fixed child exiting 47 and keyboard shell 13 exiting 46. Both wait PIDs matched, three sleeps completed and the parent returned 75. The mounts stayed read-only and the prompt returned. Preserve the recovery folder, supervisor and earlier stages. No startup trial is armed.
-- Next private target is 7.7.5. Check whether the same parent can fork and reap a fixed child after the keyboard shell exits and three sleeps complete. The next GitHub update follows hardware confirmation of 8.0.0.
+- **8.0.0 SecondShell passed 14/14 on the 800 MHz iBook G3.** The [hardware log](CHANGELOG.md#800-secondshell) covers this run and 7.7.5.
+- Private package `Sahara-Leopard-8.0.0-SecondShell.zip` SHA-256 `500f8cef4f1d49d77e53918f6203934b235e2e0755d0e498d3103d4e4b0f52a5`. Recover this ZIP or a newer private checkpoint before changing the installer. The private suite passed 327 offline tests. The [public model](diagnostics/loop700.py) has 89 instruction tests.
+- G4 staging used `bash stage800.sh`. The G3 commands were `source /s800/c.sh` and `s800 c`. Parent 11 waited for keyboard shell 12 to exit 46, completed three sleeps and started noninteractive Bash 13. Both showed terminal flags 111. The second shell exited 47 and the parent returned 80. The mounts stayed read-only and the prompt returned. Preserve the recovery folder, supervisor and earlier stages. No startup trial is armed.
+- Next private target is 8.2.5. Run the second Bash in interactive login mode with a fixed command and no additional input. The next GitHub update follows hardware confirmation of 8.5.0.
 
 ## Project purpose and test architecture
 
@@ -17,7 +17,7 @@ The standalone Sahara console supervisor currently provides the known recovery b
 
 ## Open issues / next direction
 
-- 5.0.0 startup reached the single-user Bash keyboard check but restarted unexpectedly after logout. 7.5.0 verified two supervised child waits and the bounded hold. The live startup parent's post-logout execution remains unobserved. Do not claim the restart has been resolved.
+- 5.0.0 startup reached the single-user Bash keyboard check but restarted unexpectedly after logout. 8.0.0 verified a second supervised Bash after the bounded hold. The live startup parent's post-logout execution remains unobserved. Do not claim the restart has been resolved.
 - Establish whether the startup parent reaches its own wait and hold path before attempting ordinary service startup.
 - The cause of the 1.70 PID 1 trial reboot remains unidentified. General command entry, job control, native service startup, login and graphical desktop remain unverified.
 - Keep root read-only and service callbacks disabled for diagnostic runs; keep a recoverable G4 baseline and verify restoration after startup trials. Retain regression checks and do not sacrifice a working system for an experiment.

@@ -36,7 +36,9 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [7.2.5](CHANGELOG.md#725-warmwait) ran two children in sequence under one parent. [7.5.0](CHANGELOG.md#750-twinwait) verified both distinct wait PIDs and both exit statuses through the three-sleep hold.
 
-Next, put the keyboard shell first. Test whether the same parent can start and reap a fresh fixed child after keyboard logout and the bounded hold. Keep the read-only supervisor in place. The startup parent’s own wait result and the cause of the automatic restart remain unknown. Keep service startup separate until the shell and later vector paths have been tested. The failing process in 1.70 remains unidentified.
+[7.7.5](CHANGELOG.md#775-afterlogout) verified that the parent could fork and reap another child after keyboard logout and three sleeps. [8.0.0](CHANGELOG.md#800-secondshell) launched a second, noninteractive Bash process on the same terminal under the same parent.
+
+Next, run the second shell in interactive login mode with a fixed command. Verify that both shell identities, terminal connections and exits match while preserving the read-only supervisor. The startup parent’s own wait result and the cause of the automatic restart remain unknown. Keep service startup separate until the shell and later vector paths have been tested. The failing process in 1.70 remains unidentified.
 
 ## From the console to a desktop
 

@@ -2,6 +2,18 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 8.0.0 SecondShell
+
+**14 of 14 checks matched on the 800 MHz iBook G3.** Under the restored Sahara supervisor, the separate fixed-child control returned 60. The keyboard shell reported PID 12, parent 11 and terminal flags 111. It accepted `ok` and logged out. S797 confirmed the wait PID, exit 46 and three successful sleeps. A second Bash process then reported PID 13, parent 11 and terminal flags 111. It ran a fixed noninteractive command without another keystroke. S798 confirmed exit 47 and the parent returned 80.
+
+The original terminal and read-only mounts matched after both processes. The separate restart control at PID 17 returned 47. The EOF control at PID 18 returned 0. Both 9L31b probes returned 41 with matching markers and paths. The whole run and the returned `SaharaG3#` prompt fit on one screen. Code-signing warnings were visible and the interactive shell still lacked job control.
+
+The private suite passed 327 offline tests. The [public PowerPC model](diagnostics/loop700.py) and [instruction tests](diagnostics/test_loop700.py) cover the two executable paths and wait results. The supervised pass leaves the unexpected 5.0.0 startup restart unexplained.
+
+## 7.7.5 AfterLogout
+
+**14 of 14 checks matched on the same iBook.** The keyboard child ran first. PID 12 under parent 11 accepted `ok` and logged out. S772 confirmed exit 46 and three completed sleeps. The same parent then forked a distinct child that immediately exited 47. S773 confirmed the fresh PID, exit status and guard. The parent returned 77. The read-only mounts, restart 47, EOF 0 and both 9L31b checks matched. The prompt returned without a photo pause. The private suite passed 302 offline tests.
+
 ## 7.5.0 TwinWait
 
 **14 of 14 checks matched on the 800 MHz iBook G3.** After the separate fixed-child control returned 60, S746 started the two-child test. The keyboard shell reported PID 13 under parent 11, terminal flags 111 and stderr PID 13. It accepted `ok` and logged out. S747 confirmed two distinct child PIDs and exits 47 and 46. S748 confirmed three sleeps and an intact guard. The keyboard parent returned 75.

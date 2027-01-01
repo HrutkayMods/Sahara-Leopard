@@ -1,4 +1,4 @@
-"""Offline PPC32 model of the supervised 6.7.5 through 7.5.0 keyboard parents.
+"""Offline PPC32 model of the supervised 6.7.5 through 8.0.0 keyboard parents.
 
 Only project-owned routines are generated. The tests supply all external
 results. The model never installs, loads or executes an OS image.
@@ -71,7 +71,25 @@ NOTES750=tuple(x.encode("ascii") for x in (
 def parent750():
     return parent625(True,True,True,True,True)
 
-def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False):
+NOTES775=tuple(x.encode("ascii") for x in (
+    "S771 keyboard first\n",
+    "S772 PID/46, sleep 3/3 OK\n",
+    "S773 fresh PID/47, guard OK\n"))
+
+def parent775():
+    return parent625(True,True,True,True,True,True)
+
+NOTES800=tuple(x.encode("ascii") for x in (
+    "S796 keyboard\n",
+    "S797 PID/46, sleep 3/3 OK\n",
+    "S798 Bash/47 OK\n"))
+
+def parent800():
+    return parent625(True,True,True,True,True,True,True)
+
+def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False,after=False,second=False):
+    need(not second or after,"Second shell requires checked logout.")
+    need(not after or twin,"AfterLogout needs two checked waits.")
     need(not twin or warm,"Twin mode requires the first child.")
     need(not warm or loop_return,"Warm mode needs the bounded loop.")
     need(not loop_return or branch,"Invalid loop mode.")
@@ -87,6 +105,12 @@ def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False)
     if twin:
         notes=NOTES750
         success=75
+    if after:
+        notes=NOTES775
+        success=77
+    if second:
+        notes=NOTES800
+        success=80
     ops=[]
     labels={}
     jumps=[]
@@ -139,14 +163,24 @@ def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False)
             jump("edge",0x40820000)
             if twin:
                 # The final lap checks keyboard wait against fork.
-                # Retain the first PID in both r29 and SP+88.
+                # TwinWait retains the fixed PID in r29 and SP+88.
                 put(0x80610054,0x80c10050,0x7c033000)
                 jump(88,0x40820000)
-                put(0x80c10058,0x7c1d3000)
-                jump(86,0x40820000)
-                put(0x7c033000)
-                jump(86,0x41820000)
-                jump("back")
+                if after:
+                    # Keep the keyboard PID in r29 and SP+84 across
+                    # the later fork. SP+80 can then be reused.
+                    put(0x83a10050)
+                    jump("back")
+                    label("pair")
+                    put(0x80c10054,0x7c1d3000)
+                    jump(86,0x40820000)
+                    jump("done")
+                else:
+                    put(0x80c10058,0x7c1d3000)
+                    jump(86,0x40820000)
+                    put(0x7c033000)
+                    jump(86,0x41820000)
+                    jump("back")
                 need(pc()==0x8118,"Unexpected wait save site.")
                 label("save")
                 put(0x90610054)
@@ -191,7 +225,7 @@ def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False)
     marker(0)
     if direct: put(0x3bc00003,0x93c1005c)
     put(0x38c0ffff,0x90c10038,0x38c05600,0x90c1003c)
-    jump("warm" if warm else "fork")
+    jump("warm" if warm and not after else "fork")
     label("back")
     if not loop_return:
         check(3,0,90)
@@ -218,16 +252,19 @@ def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False)
         check(6,0x5600,95)
         put(0x80610054,0x80c10050,0x7c033000)
         jump(95,0x40820000)
+    if after:
+        jump("warm")
+        label("done")
     marker(2)
     jump(success)
     if warm:
-        # Only the entry path visits this block. The fixed child exits
-        # without opening a shell. The parent validates the full status
-        # and restores the sentinel before entering the old fork site.
+        # Exactly one fixed child. In AfterLogout only a checked
+        # keyboard hold reaches this block, and it cannot loop back.
         label("warm")
+        if after: put(0x38c0ffff,0x90c10038)
         call(pc(),LAZY600_STUBS[0])
         check(3,0,82,0x41800000)
-        jump(47,0x41820000)
+        jump("again" if second else 47,0x41820000)
         put(0x90610050,0x38810038,0x38a00000)
         call(pc(),LAZY600_STUBS[1])
         put(0x80c10050,0x7c033000)
@@ -236,16 +273,31 @@ def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False)
         check(6,0x2f00,84)
         put(0x80c1003c)
         check(6,0x5600,85)
-        put(0x38c0ffff,0x90c10038)
-        if twin: put(0x90610058,0x83a10050)
-        jump("fork")
-    label("child")
-    address(3,"path")
-    address(4,"argv")
+        if after:
+            put(0x7c03e800)
+            jump(86,0x41820000)
+            jump("pair")
+        else:
+            put(0x38c0ffff,0x90c10038)
+            if twin: put(0x90610058,0x83a10050)
+            jump("fork")
+    if second:
+        # Each child has its own immutable [path, NULL] vector.
+        label("again")
+        address(4,"nextargv")
+        jump("exec")
+        label("child")
+        address(4,"argv")
+        label("exec")
+        put(0x80640000)
+    else:
+        label("child")
+        address(3,"path")
+        address(4,"argv")
     address(5,"env")
     syscall(59,71)
     jump(71)
-    for rc in (success,71,87,88,89,90,91,95,96,97,98)+((47,82,83,84,85) if warm else ())+((86,) if twin else ()):
+    for rc in (success,71,87,88,89,90,91,95,96,97,98)+((82,83,84,85) if second else ((47,82,83,84,85) if warm else ()))+((86,) if twin else ()):
         label(rc)
         put(0x38600000+rc)
         jump("exit")
@@ -261,12 +313,14 @@ def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False)
         blob.append(data)
     for i,note in enumerate(notes): add(i,note)
     path="/s675/relay" if branch else ("/s650/relay" if direct else "/s625/relay")
-    add("path",("/s750/relay" if twin else ("/s725/relay" if warm else ("/s700/relay" if loop_return else path))).encode("ascii")+ZERO)
+    add("path",("/s800/relay" if second else "/s775/relay" if after else "/s750/relay" if twin else ("/s725/relay" if warm else ("/s700/relay" if loop_return else path))).encode("ascii")+ZERO)
     environment=("DYLD_LIBRARY_PATH=/s189:/s181:/s79:/SaharaCompat07/patched",
                  "DYLD_SHARED_REGION=avoid","DYLD_NO_FIX_PREBINDING=1")
+    if second: add("againpath","/s800/again".encode("ascii")+ZERO)
     for k in environment: add(k,k.encode("ascii")+ZERO)
     add("pad",ZERO*((-sum(len(x) for x in blob))%4))
     add("argv",words(labels["path"],0))
+    if second: add("nextargv",words(labels["againpath"],0))
     add("env",words(*([labels[k] for k in environment]+[0])))
     for i,r,name in loads:
         addr=labels[name]
@@ -276,7 +330,7 @@ def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False)
     need(LAZY600_PC+len(code)<=LAZY600_END,"Parent exceeds verified text.")
     return code
 
-def verify_loop700(regions,history,twin=False):
+def verify_loop700(regions,history,twin=False,after=False):
     # Match the historical wait, wait branch, argument and loop branch.
     # In the private loop diagnostics, the call moves to 80b8 so the
     # 8124 back edge cannot run without a checked decrement.
@@ -303,7 +357,31 @@ def verify_loop700(regions,history,twin=False):
                  "Invalid failure branch.")
         else:
             need(value==expected,"Invalid bounded sleep check at %x."%pc)
-    if twin:
+    if after:
+        # Direct targets for the keyboard path and single follow-up.
+        for pc,dest in ((0x8194,0x8094),(0x8104,0x8198),(0x81d4,0x8200),
+                        (0x8254,0x8108),(0x8114,0x81d8)):
+            need(destination520(pc,instruction(regions,pc),0)==dest,
+                 "Unexpected post-logout branch at %x."%pc)
+        for pc,op,rc in ((0x80fc,0x4082,88),(0x8110,0x4082,86),
+                         (0x8250,0x4182,86),(0x8230,0x4082,83),
+                         (0x823c,0x4082,84),(0x8248,0x4082,85)):
+            w=instruction(regions,pc)
+            dest=pc+((w&65535)^32768)-32768
+            need(w>>16==op and w&3==0 and instruction(regions,dest)==0x38600000+rc,
+                 "Invalid post-logout failure route.")
+        for pc,w in ((0x80f0,0x80610054),(0x80f4,0x80c10050),(0x80f8,0x7c033000),
+                     (0x8100,0x83a10050),(0x8108,0x80c10054),(0x810c,0x7c1d3000),
+                     (0x8118,0x90610054),(0x819c,0x2c062e00),(0x81a8,0x2c065600),
+                     (0x8200,0x38c0ffff),(0x8204,0x90c10038),(0x8218,0x90610050),
+                     (0x8228,0x80c10050),(0x822c,0x7c033000),(0x8238,0x2c062f00),
+                     (0x8244,0x2c065600),(0x824c,0x7c03e800)):
+            need(instruction(regions,pc)==w,"Changed child check at %x."%pc)
+        for pc,dest in ((0x8208,0x95c0),(0x8224,0x9c50)):
+            need(destination520(pc,instruction(regions,pc),1)==dest,
+                 "Unexpected follow-up call.")
+        target=0x8198
+    elif twin:
         # Check both stored PIDs, compare directions, error routes,
         # and the sole successful exit past the save instruction.
         for i,value in enumerate((0x80610054,0x80c10050,0x7c033000,None,
@@ -324,3 +402,25 @@ def verify_loop700(regions,history,twin=False):
         target=destination520(0x80f0,instruction(regions,0x80f0),0)
     need(target==0x8198 and instruction(regions,target)==0x80c10038,
          "Invalid final hold exit.")
+
+def verify_second800(regions,code):
+    # Reject a return to the immediate-exit child, swapped exec paths,
+    # or an argv vector pointing outside the verified window.
+    for pc,target in ((0x80a0,0x8264),(0x8214,0x8258)):
+        w=instruction(regions,pc)
+        need(w>>16==0x4182 and pc+((w&65535)^32768)-32768==target,
+             "Unexpected child dispatch.")
+    need(destination520(0x8260,instruction(regions,0x8260),0)==0x826c and
+         instruction(regions,0x826c)==0x80640000 and
+         instruction(regions,0x8278)==0x3800003b and
+         instruction(regions,0x827c)==0x44000002,"Unexpected exec route.")
+    for pc,path in ((0x8258,"/s800/again"),(0x8264,"/s800/relay")):
+        w=instruction(regions,pc+4)
+        ptr=w&65535
+        need(instruction(regions,pc)==0x3c800000 and w>>16==0x6084 and
+             ptr%4==0 and 0x8094<=ptr and ptr+8<=0x8094+len(code),
+             "Unsafe child vector.")
+        start,end=struct.unpack_from(">II",code,ptr-0x8094)
+        offset=start-0x8094
+        need(end==0 and offset>=0 and code[offset:offset+len(path)+1]==path.encode("ascii")+ZERO,
+             "Unexpected child executable.")

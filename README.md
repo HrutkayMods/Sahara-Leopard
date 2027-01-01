@@ -4,13 +4,13 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[7.5.0 · The iBook G3 verified two child processes and passed 14/14 checks](CHANGELOG.md#750-twinwait)**
+**[8.0.0 · A second Bash ran after logout on the iBook G3](CHANGELOG.md#800-secondshell)**
 
-One supervised parent started a fixed child and then a keyboard shell. It matched both wait results to distinct child PIDs and confirmed exits 47 and 46. After three sleeps the parent returned 75. The root stayed read-only and the prompt returned on the same screen.
+The iBook passed 14/14 checks. After the keyboard shell logged out and the parent completed three sleeps, the same parent started a noninteractive Bash process. The shells had distinct PIDs and shared the same terminal connections. The parent verified exits 46 and 47, returned 80 and left the root read-only.
 
 During [5.0.0](CHANGELOG.md#500-bootconsole), the single-user shell accepted keyboard input and logged out. The iBook then restarted unexpectedly. We still need to establish whether the startup parent reached its wait loop. General command entry, job control, normal service startup and a desktop remain unverified.
 
-The [hardware log](CHANGELOG.md) covers results through 7.5.0. The [offline PowerPC model](diagnostics/loop700.py) and [instruction tests](diagnostics/test_loop700.py) cover both child waits and the bounded return path. The [published console diagnostics](diagnostics/README.md#410-through-430) cover builds through 4.3.0.
+The [hardware log](CHANGELOG.md) covers results through 8.0.0. The [offline PowerPC model](diagnostics/loop700.py) and [instruction tests](diagnostics/test_loop700.py) cover both child waits, the bounded hold and the second executable handoff. The [published console diagnostics](diagnostics/README.md#410-through-430) cover builds through 4.3.0.
 
 ## What runs on the iBook?
 
