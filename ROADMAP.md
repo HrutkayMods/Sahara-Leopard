@@ -32,7 +32,9 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [6.2.5](CHANGELOG.md#625-lazykeyboard) combined the keyboard relay and lazy stubs. [6.5.0](CHANGELOG.md#650-directhold) delayed validation until the three sleep calls had returned. Both ran under the restored Sahara supervisor.
 
-Next, test the historical branch directly to the sleep argument at `0x811c`. Keep the loop bounded and retain the read-only supervisor baseline. The startup parent’s own wait result and the cause of the automatic restart remain unknown. Keep service startup separate until the shell and later vector paths have been tested. The failing process in 1.70 remains unidentified.
+[6.7.5](CHANGELOG.md#675-branchhold) took the historical wait branch directly to `0x811c`. [7.0.0](CHANGELOG.md#700-loopreturn) also exercised the backward branch at `0x8124` twice. Both completed three sleeps and returned to the read-only supervisor.
+
+Next, test the same parent using the fork and wait stubs a second time. Check a fixed child’s PID and distinct exit status before handing the keyboard to the next child. Keep the bounded loop and the restored supervisor. The startup parent’s own wait result and the cause of the automatic restart remain unknown. Keep service startup separate until the shell and later vector paths have been tested. The failing process in 1.70 remains unidentified.
 
 ## From the console to a desktop
 

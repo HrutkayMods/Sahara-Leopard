@@ -1,0 +1,250 @@
+"""Offline PPC32 model of the supervised 6.7.5 and 7.0.0 keyboard parents.
+
+Only project-owned routines are generated. The tests supply all external
+results. The model never installs, loads or executes an OS image.
+"""
+import struct
+from lazy600 import LAZY600_PC, LAZY600_END, LAZY600_STUBS, ZERO, words, need, lazy_code600, LAZY600_NOTES
+
+Stop = ValueError
+
+def locate(regions,pc):
+    for name,base,code in regions:
+        if base<=pc<base+len(code):
+            return name,base,code
+    return None
+
+def instruction(regions,pc):
+    loc=locate(regions,pc)
+    need(loc is not None and pc%4==0 and pc+4<=loc[1]+len(loc[2]),
+         "Invalid required code address 0x%x."%pc)
+    name,base,code=loc
+    return struct.unpack_from(">I",code,pc-base)[0]
+
+def destination520(pc,w,link):
+    need(w>>26==18 and w&3==link,"Expected relative branch at %x."%pc)
+    return pc+(((w&0x3fffffc)^0x2000000)-0x2000000)
+
+START625=0x8128
+NOTES625=tuple(x.encode("ascii") for x in (
+    "S621 lazy fork: keyboard child\n",
+    "S622 wait PID and exit 46 OK at SP+56\n",
+    "S623 sleep 3/3, saved state OK\n"))
+
+NOTES650=tuple(x.encode("ascii") for x in (
+    "S646 direct hold: keyboard child\n",
+    "S647 post-hold PID and exit 46 OK at SP+56\n",
+    "S648 direct sleep 3/3, guard OK\n"))
+
+def parent650():
+    return parent625(True)
+
+NOTES675=tuple(x.encode("ascii") for x in (
+    "S671 branch 811c: keyboard child\n",
+    "S672 post-hold exit 46 at SP+56 OK\n",
+    "S673 branch sleep 3/3, guard OK\n"))
+
+def parent675():
+    return parent625(True,True)
+
+NOTES700=tuple(x.encode("ascii") for x in (
+    "S696 branch 8124: keyboard child\n",
+    "S697 post-hold exit 46 at SP+56 OK\n",
+    "S698 loop sleep 3/3, guard OK\n"))
+
+def parent700():
+    return parent625(True,True,True)
+
+def parent625(direct=False,branch=False,loop_return=False):
+    need(not loop_return or branch,"Invalid loop mode.")
+    need(not branch or direct,"Invalid branch mode.")
+    notes=NOTES675 if branch else (NOTES650 if direct else NOTES625)
+    success=67 if branch else (65 if direct else 62)
+    if loop_return:
+        notes=NOTES700
+        success=70
+    ops=[]
+    labels={}
+    jumps=[]
+    loads=[]
+    def pc(): return LAZY600_PC+4*len(ops)
+    def put(*words_): ops.extend(words_)
+    def label(name): labels[name]=pc()
+    def jump(name,op=0x48000000):
+        jumps.append((len(ops),name,op))
+        put(0)
+    def call(site,stub):
+        need(pc()==site,"Unexpected PPC call site.")
+        put(0x48000001|(stub-site))
+    def check(reg,n,rc,op=0x40820000):
+        put(0x2c000000|(reg<<16)|(n&65535))
+        jump(rc,op)
+    def address(reg,name):
+        loads.append((len(ops),reg,name))
+        put(0,0)
+    def syscall(n,err):
+        put(0x38000000+n,0x44000002)
+        jump(err)
+    def marker(i):
+        put(0x38600001)
+        address(4,i)
+        put(0x38a00000+len(notes[i]))
+        syscall(4,96+i)
+        check(3,len(notes[i]),96+i)
+    label("fork")
+    call(0x8094,LAZY600_STUBS[0])
+    check(3,0,87,0x41800000)
+    jump("child",0x41820000)
+    put(0x90610050,0x38810038,0x38a00000)
+    call(0x80b0,LAZY600_STUBS[1])
+    if branch:
+        # Reproduce the 5.0.0 wait continuation up to the first sleep.
+        # The argument load overwrites r3. No wait PID is claimed.
+        jump("loop")
+        if loop_return:
+            # The first wait branch skips this block. 8120 enters it
+            # with r3=1. Only successful non-final calls reach 8124.
+            label("sleep_gate")
+            call(0x80b8,LAZY600_STUBS[2])
+            check(3,0,90)
+            put(0x80c1005c,0x7c1e3000)
+            jump(91,0x40820000)
+            check(30,1,91,0x41800000)
+            check(30,4,91,0x40800000)
+            put(0x3bdeffff,0x93c1005c,0x2c1e0000)
+            jump("edge",0x40820000)
+            jump("back")
+        while pc()<0x811c: put(0x7fe00008)
+        label("loop")
+    elif direct:
+        # Skip validation until all three sleeps have returned. Save the
+        # wait PID once at 8118. The historical trial went to 811c.
+        jump("save")
+        while pc()<0x8118: put(0x7fe00008)
+        label("save")
+        put(0x90610054)
+        label("loop")
+    else:
+        put(0x80c10050,0x7c033000)
+        jump(88,0x40820000)
+        put(0x80c10038)
+        check(6,0x2e00,89)
+        put(0x90610054)
+        marker(1)
+        put(0x3bc00003)
+        label("loop")
+        put(0x93c1005c)
+        while pc()<0x811c: put(0x60000000)
+    put(0x38600001)
+    if loop_return:
+        need(pc()==0x8120,"Sleep dispatch moved.")
+        jump("sleep_gate")
+        label("edge")
+        jump("loop")
+    else:
+        call(0x8120,LAZY600_STUBS[2])
+        jump("back")
+    need(pc()==START625,"Unexpected PPC entry.")
+    put(0x54210036,0x9421ff80)
+    syscall(39,87)
+    check(3,2,87)
+    syscall(20,87)
+    check(3,3,87,0x41800000)
+    marker(0)
+    if direct: put(0x3bc00003,0x93c1005c)
+    put(0x38c0ffff,0x90c10038,0x38c05600,0x90c1003c)
+    jump("fork")
+    label("back")
+    if not loop_return:
+        check(3,0,90)
+        put(0x80c1005c,0x7c1e3000)
+        jump(91,0x40820000)
+    if direct:
+        if not loop_return:
+            put(0x3bdeffff,0x93c1005c,0x2c1e0000)
+            jump("loop",0x40820000)
+        if not branch:
+            put(0x80610054,0x80c10050,0x7c033000)
+            jump(88,0x40820000)
+        put(0x80c10038)
+        check(6,0x2e00,89)
+        put(0x80c1003c)
+        check(6,0x5600,95)
+        marker(1)
+    else:
+        put(0x3bdeffff,0x2c1e0000)
+        jump("loop",0x40820000)
+        put(0x80c10038)
+        check(6,0x2e00,95)
+        put(0x80c1003c)
+        check(6,0x5600,95)
+        put(0x80610054,0x80c10050,0x7c033000)
+        jump(95,0x40820000)
+    marker(2)
+    jump(success)
+    label("child")
+    address(3,"path")
+    address(4,"argv")
+    address(5,"env")
+    syscall(59,71)
+    jump(71)
+    for rc in (success,71,87,88,89,90,91,95,96,97,98):
+        label(rc)
+        put(0x38600000+rc)
+        jump("exit")
+    label("exit")
+    put(0x38000001,0x44000002,0x7fe00008,0x7fe00008)
+    for i,name,op in jumps:
+        delta=labels[name]-(LAZY600_PC+4*i)
+        need(-32768<=delta<32768,"Invalid local branch.")
+        ops[i]=op|(delta&(0x03fffffc if op==0x48000000 else 0xfffc))
+    blob=[]
+    def add(k,data):
+        labels[k]=pc()+sum(len(x) for x in blob)
+        blob.append(data)
+    for i,note in enumerate(notes): add(i,note)
+    path="/s675/relay" if branch else ("/s650/relay" if direct else "/s625/relay")
+    add("path",("/s700/relay" if loop_return else path).encode("ascii")+ZERO)
+    environment=("DYLD_LIBRARY_PATH=/s189:/s181:/s79:/SaharaCompat07/patched",
+                 "DYLD_SHARED_REGION=avoid","DYLD_NO_FIX_PREBINDING=1")
+    for k in environment: add(k,k.encode("ascii")+ZERO)
+    add("pad",ZERO*((-sum(len(x) for x in blob))%4))
+    add("argv",words(labels["path"],0))
+    add("env",words(*([labels[k] for k in environment]+[0])))
+    for i,r,name in loads:
+        addr=labels[name]
+        ops[i]=0x3c000000|(r<<21)|(addr>>16)
+        ops[i+1]=0x60000000|(r<<21)|(r<<16)|(addr&65535)
+    code=words(*ops)+ZERO[:0].join(blob)
+    need(LAZY600_PC+len(code)<=LAZY600_END,"Parent exceeds verified text.")
+    return code
+
+def verify_loop700(regions,history):
+    # Match the historical wait, wait branch, argument and loop branch.
+    # In the private 7.0.0 copy only, the call moves to 80b8 so the
+    # 8124 back edge cannot run without a checked decrement.
+    for pc,word in ((0x80b0,0x48001ba1),(0x80b4,0x48000068),
+                    (0x811c,0x38600001),(0x8124,0x4bfffff8)):
+        need(history.get(pc)==word and instruction(regions,pc)==word,
+             "Historical loop mismatch at %x."%pc)
+    need(history.get(0x8120)==0x48001941 and
+         destination520(0x8120,instruction(regions,0x8120),0)==0x80b8 and
+         destination520(0x80b8,instruction(regions,0x80b8),1)==0x9a60,
+         "Unexpected sleep stub route.")
+    checks=(0x2c030000,0x4082,0x80c1005c,0x7c1e3000,0x4082,
+            0x2c1e0001,0x4180,0x2c1e0004,0x4080,
+            0x3bdeffff,0x93c1005c,0x2c1e0000,0x40820038)
+    for i,expected in enumerate(checks):
+        pc=0x80bc+4*i
+        value=instruction(regions,pc)
+        if expected<=65535:
+            target=pc+((value&65535)^32768)-32768
+            rc=90 if i==1 else 91
+            need(value>>16==expected and value&3==0 and
+                 instruction(regions,target)==0x38600000+rc,
+                 "Invalid failure branch.")
+        else:
+            need(value==expected,"Invalid bounded sleep check at %x."%pc)
+    target=destination520(0x80f0,instruction(regions,0x80f0),0)
+    need(target==0x8198 and instruction(regions,target)==0x80c10038,
+         "Invalid final hold exit.")

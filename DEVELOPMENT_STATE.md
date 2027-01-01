@@ -4,10 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **6.5.0 DirectHold passed 14/14 on the 800 MHz iBook G3.** See the [hardware log](CHANGELOG.md#650-directhold) for this result and 6.2.5.
-- Private package `Sahara-Leopard-6.5.0-DirectHold.zip` SHA-256 `3792e078f11b26c8d6129a31bb27ffbfa042f4d1a42aed5e3007391f54d7f7f7`. Recover this exact ZIP or the newer private checkpoint before changing the installer. The full package passed 177 offline tests. The [public parent routines](diagnostics/hold650.py) have 15 offline instruction tests.
-- Stage with `bash stage650.sh` on the G4. The confirmed G3 commands were `source /s650/c.sh` then `s650 c`. The fixed-child parent returned 60. The keyboard parent returned 65 after three sleeps, a PID match and exit 46. The mounts stayed read-only and the prompt returned on the same screen. Preserve the G4 recovery folder, supervisor and earlier stages. No startup trial is armed.
-- Next private target is 6.7.5. Test the branch from `0x80b4` directly to `0x811c` with a bounded loop. Loading the sleep argument replaces the wait return register. Keep the exit-status check and distinguish it from 6.5.0's saved wait PID check. The next scheduled GitHub update follows hardware confirmation of 7.0.0.
+- **7.0.0 LoopReturn passed 14/14 on the 800 MHz iBook G3.** See the [hardware log](CHANGELOG.md#700-loopreturn) for this run and 6.7.5.
+- Private package `Sahara-Leopard-7.0.0-LoopReturn.zip` SHA-256 `dbeb0a291bf625349f42e8f38abd536cdbec39020a003875dfd75b0b92c3d3ae`. Recover this exact ZIP or a newer private checkpoint before changing the installer. All 227 offline tests passed. The [public model](diagnostics/loop700.py) has 19 new instruction tests.
+- G4 staging used `bash stage700.sh`. On the G3, `source /s700/c.sh` then `s700 c` produced a fixed parent return of 60 and keyboard parent return of 70. The historical backward branch ran twice. After three sleeps, exit 46 and the guard matched. The wait PID was overwritten by the sleep argument. The read-only root and returned prompt fit on one screen. Preserve the recovery folder, supervisor and earlier stages. No startup trial is armed.
+- Next private target is 7.2.5. Exercise two child lifecycles in the same parent with distinct statuses and a fresh wait slot. Keep the keyboard hold bounded. The next scheduled GitHub update follows hardware confirmation of 7.5.0.
 
 ## Project purpose and test architecture
 
@@ -17,7 +17,7 @@ The standalone Sahara console supervisor currently provides the known recovery b
 
 ## Open issues / next direction
 
-- 5.0.0 startup reached the single-user Bash keyboard check but restarted unexpectedly after logout. 6.5.0 verified the supervised wait and sleep path. The live startup parent's post-logout execution remains unobserved. Do not claim the restart has been resolved.
+- 5.0.0 startup reached the single-user Bash keyboard check but restarted unexpectedly after logout. 7.0.0 verified the bounded supervised loop. The live startup parent's post-logout execution remains unobserved. Do not claim the restart has been resolved.
 - Establish whether the startup parent reaches its own wait and hold path before attempting ordinary service startup.
 - The cause of the 1.70 PID 1 trial reboot remains unidentified. General command entry, job control, native service startup, login and graphical desktop remain unverified.
 - Keep root read-only and service callbacks disabled for diagnostic runs; keep a recoverable G4 baseline and verify restoration after startup trials. Retain regression checks and do not sacrifice a working system for an experiment.

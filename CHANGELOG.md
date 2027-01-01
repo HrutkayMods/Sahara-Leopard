@@ -2,6 +2,20 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 7.0.0 LoopReturn
+
+**14 of 14 checks matched on the 800 MHz iBook G3.** The shell ran at PID 2 under the Sahara supervisor. The plain-shell rejection returned 64 and the fixed-child control returned 60. At S696 the keyboard shell reported PID 12, parent 11 and terminal flags 111. It accepted `ok` and logged out. S697 confirmed exit 46 at SP+56. S698 confirmed three completed sleeps and an intact guard. The keyboard parent returned 70.
+
+The test retained the wait branch to `0x811c` and restored the backward branch from `0x8124` to `0x811c`. A checked counter allowed two trips back. The sleep call moved to `0x80b8` so the third return could leave the loop. Loading the sleep argument overwrites the keyboard wait PID in both 6.7.5 and 7.0.0. The keyboard PID check inside the shell and the saved exit status remain separate evidence.
+
+The parent terminal and read-only mounts matched. The restart control at PID 16 returned 47 and the EOF control at PID 17 returned 0. Both 9L31b checks returned 41 with matching markers and paths. The prompt returned on one screen. Code-signing warnings were visible and job control remained unavailable. The 5.0.0 startup restart remains unexplained.
+
+The private suite passed 227 offline tests. The [public model](diagnostics/loop700.py) reproduces both parent routines. Its [19 tests](diagnostics/test_loop700.py) check the loop, failure exits and simulated child handoff.
+
+## 6.7.5 BranchHold
+
+**14 of 14 checks matched on the same iBook.** The fixed-child parent returned 60. The supervised keyboard path branched straight from the wait continuation at `0x80b4` to `0x811c`. Shell PID 12 under parent 11 accepted `ok` with terminal flags 111. S672 confirmed exit 46 at SP+56 and S673 confirmed three sleeps with the guard intact. The parent returned 67. The read-only mounts, restart 47, EOF 0 and both 9L31b checks passed. The prompt returned without a photo pause.
+
 ## 6.5.0 DirectHold
 
 **14 of 14 checks matched on the 800 MHz iBook G3.** The fixed-child control returned 60. At S646 the keyboard parent forked shell PID 12 under parent 11. The shell reported terminal flags 111, accepted `ok` and logged out. The parent saved the wait result and entered the sleep loop without printing or checking the result first. S647 confirmed the matching child PID and exit 46 at SP+56 after the hold. S648 confirmed three successful sleeps and an intact guard. The parent returned 65.
