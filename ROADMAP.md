@@ -74,7 +74,9 @@ The G4 verified the restored supervisor after the trial. Retain the 11.0.0 contr
 
 [SignalMap](CHANGELOG.md#1225-signalmap) and [HostnameMap](CHANGELOG.md#1250-hostnamemap) traced the proposed hostname setting on the G4. A simulated success reached the first IPv4 datagram socket request. No interface was configured.
 
-1. Check the first `lo0` flags request in the 12.7.5 G4 model. Separate socket failure, query failure and query success. Inspect the subsequent branches before considering a live test.
+[12.7.5 LoopbackMap](CHANGELOG.md#1275-loopbackmap) matched all six simulated socket and query paths. In [13.0.0 LoopbackBoot](CHANGELOG.md#1300-loopbackboot) the iBook read the flags and closed the socket. The interface was up. The G4 confirmed recovery.
+
+1. Run 13.2.5 AddressMap on the G4. Check the proposed flag change, reconstruct the IPv4 address and mask, and trace the error and close branches. Keep this check read-only. An assigned address and packet delivery still need separate evidence.
 2. Keep service startup disabled while investigating the earlier reboots. Compare Apple's [console setup](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L1337-L1372) and [fatal-signal handler](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchd.c#L183-L242) with the local results.
 
 The cause of the 1.70 reboot also remains unresolved.

@@ -2,6 +2,30 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 13.0.0 LoopbackBoot
+
+**The iBook displayed `SG UP HOLD` for 30 seconds after logout.** With the root mounted read-only, the shell reported PID 3, parent 2, `tty=111` and stderr PID 3. It accepted the single reply `ok` and logged out.
+
+| Marker | What the parent checked |
+| --- | --- |
+| `S` | The wait PID matched and the shell exited with status zero. An IPv4 datagram socket opened. |
+| `G` | The `SIOCGIFFLAGS` query for `lo0` returned zero. |
+| `UP HOLD` | Close returned zero. The saved PID, wait status, guards and interface name passed their checks. Both `IFF_LOOPBACK` and `IFF_UP` were set. The parent entered the deliberate hold. |
+
+The G4 subsequently reported **`S1300 STATUS BASELINE`** on the FireWire test volume. This boot used a separate probe from 12.0.0. It did not change flags, verify an assigned address, send traffic or start services. The private boot kit passed 215 offline tests. The [public model](diagnostics/boot1300.py) and [25 synthetic tests](diagnostics/test_boot1300.py) cover the read-only probe, cleanup and failure paths.
+
+## 12.7.5 LoopbackMap
+
+The G4 checked the recovery copy twice, matched all 256 original exit cases, five event paths, signal arguments and hostname data, then reached `S1275 END`. All six simulated socket and flag-query paths matched.
+
+| Simulated result | Cases | Next instruction |
+| --- | --- | --- |
+| Socket failed | 1 | `0x8474`, no query |
+| Query failed on descriptor 3 or 19 | 2 | `0x83b8` |
+| Query succeeded on descriptor 0, 3 or 19 | 3 | `0x8eac` |
+
+The query at `0x8370` uses request `0xc0206911` and the record at SP+120. On success the original code loads the flags, sets bit 0 in memory and prepares a separate request at `0x8ec8`. The scanner made no live socket or interface calls. The private kit passed 275 offline tests. See the [request definitions](https://github.com/apple-oss-distributions/xnu/blob/xnu-1228.15.4/bsd/sys/sockio.h#L96-L110) and [launchctl setup sequence](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L2664-L2686).
+
 ## 12.5.0 HostnameMap
 
 **The G4 matched the proposed hostname to `CTL_KERN/KERN_HOSTNAME`.** The original launchctl template builds address `0xbff8` in r9. The instructions at `0x8040` through `0x804c` copy the two words `(1, 10)` to SP+64 and SP+68. The proposed value at `0xb9b4` is `localhost` plus its terminating NUL, ten bytes in total. These are static arguments from the local image. The G4 never applied them.

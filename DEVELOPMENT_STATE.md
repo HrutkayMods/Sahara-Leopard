@@ -4,9 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **[12.5.0 HostnameMap](CHANGELOG.md#1250-hostnamemap) passed on the G4.** The static pair at `0xbff8` matched `(1,10)` and the proposed hostname was `localhost`. The success model stopped before the first socket. [12.2.5 SignalMap](CHANGELOG.md#1225-signalmap) established the signal and sysctl arguments. Neither check changed host settings. Private 12.5.0 ZIP SHA-256 `eed2e432fd220288efbd77117ddf080c54587f7ab284f5fde71358e95aa27608`, 250 offline tests.
-- **Last iBook boot and recovery.** [12.0.0 QueueBoot](CHANGELOG.md#1200-queueboot) reached `QTS CLOSED HOLD` for at least 30 seconds. The G4 confirmed `S1200 STATUS BASELINE`. Keep the backup and G4 recovery copy. Preserve the original 5.1.0 helper. Use only the corrected private QueueBoot-r2 kit, SHA-256 `42f4e2348fb40a8802742334b2cd439ba071c954dbd2ca54ef68045cd138d480`.
-- **Pending G4 test.** Private `Sahara-Leopard-12.7.5-LoopbackMap.zip` SHA-256 `9f194f0625a15152bb3ffa478aa5ea3eef04ddb73c27d5c1a646d75016fed0a2` passed 275 offline tests. Check the first interface flags query and six modeled paths. No live socket, interface operation or iBook boot is required.
+- **[13.0.0 LoopbackBoot](CHANGELOG.md#1300-loopbackboot) passed on the iBook.** PID 3 under PID 2 accepted `ok` and logged out. `SG UP HOLD` lasted 30 seconds. The parent read `lo0` flags and closed the socket. No address or traffic test. Private ZIP SHA-256 `1fa7df1309eb79dd722bd777141269d69871a1f79ad6fa056e70465a10af8500`, 215 offline tests.
+- **Recovery confirmed.** The G4 reported `S1300 STATUS BASELINE` on the FireWire test SSD. Keep the backup disconnected, retain the Desktop recovery copy and preserve the original 5.1.0 helper. Use only the corrected r2 kit for the earlier 12.0.0 QueueBoot control.
+- **[12.7.5 LoopbackMap](CHANGELOG.md#1275-loopbackmap) passed on the G4.** Six paths matched, including the successful query branch to `0x8eac`. Private ZIP SHA-256 `9f194f0625a15152bb3ffa478aa5ea3eef04ddb73c27d5c1a646d75016fed0a2`, 275 offline tests.
+- **Pending G4 test.** Private `Sahara-Leopard-13.2.5-AddressMap.zip` SHA-256 `db8939ee54fcf9514ced9ecc6b99e04935ddf6300767acc3252b7547eefe6690` passed 300 offline tests. Check the flag setter and proposed IPv4 address record against the local template. Review any unresolved instructions before proceeding. No iBook boot or live network operation is needed.
 - Keep [11.0.0](CHANGELOG.md#1100-scalarboot) as the scalar startup control and 9.7.5 as the last supervised pass.
 
 ## Project purpose and test architecture
