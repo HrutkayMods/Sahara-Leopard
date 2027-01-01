@@ -1,4 +1,4 @@
-"""Offline PPC32 model of the supervised 6.7.5 and 7.0.0 keyboard parents.
+"""Offline PPC32 model of the supervised 6.7.5 through 7.5.0 keyboard parents.
 
 Only project-owned routines are generated. The tests supply all external
 results. The model never installs, loads or executes an OS image.
@@ -55,7 +55,25 @@ NOTES700=tuple(x.encode("ascii") for x in (
 def parent700():
     return parent625(True,True,True)
 
-def parent625(direct=False,branch=False,loop_return=False):
+NOTES725=tuple(x.encode("ascii") for x in (
+    "S721 fixed 47 then keyboard\n",
+    "S722 PID/47, exit 46 at SP+56 OK\n",
+    "S723 loop sleep 3/3, guard OK\n"))
+
+def parent725():
+    return parent625(True,True,True,True)
+
+NOTES750=tuple(x.encode("ascii") for x in (
+    "S746 fixed 47 then keyboard\n",
+    "S747 two PIDs, exits 47/46 OK\n",
+    "S748 loop sleep 3/3, guard OK\n"))
+
+def parent750():
+    return parent625(True,True,True,True,True)
+
+def parent625(direct=False,branch=False,loop_return=False,warm=False,twin=False):
+    need(not twin or warm,"Twin mode requires the first child.")
+    need(not warm or loop_return,"Warm mode needs the bounded loop.")
     need(not loop_return or branch,"Invalid loop mode.")
     need(not branch or direct,"Invalid branch mode.")
     notes=NOTES675 if branch else (NOTES650 if direct else NOTES625)
@@ -63,6 +81,12 @@ def parent625(direct=False,branch=False,loop_return=False):
     if loop_return:
         notes=NOTES700
         success=70
+    if warm:
+        notes=NOTES725
+        success=72
+    if twin:
+        notes=NOTES750
+        success=75
     ops=[]
     labels={}
     jumps=[]
@@ -98,9 +122,9 @@ def parent625(direct=False,branch=False,loop_return=False):
     put(0x90610050,0x38810038,0x38a00000)
     call(0x80b0,LAZY600_STUBS[1])
     if branch:
-        # Reproduce the 5.0.0 wait continuation up to the first sleep.
-        # The argument load overwrites r3. No wait PID is claimed.
-        jump("loop")
+        # TwinWait saves the second result just before the sleep
+        # argument replaces r3. Earlier branch tests lose that PID.
+        jump("save" if twin else "loop")
         if loop_return:
             # The first wait branch skips this block. 8120 enters it
             # with r3=1. Only successful non-final calls reach 8124.
@@ -113,7 +137,21 @@ def parent625(direct=False,branch=False,loop_return=False):
             check(30,4,91,0x40800000)
             put(0x3bdeffff,0x93c1005c,0x2c1e0000)
             jump("edge",0x40820000)
-            jump("back")
+            if twin:
+                # The final lap checks keyboard wait against fork.
+                # Retain the first PID in both r29 and SP+88.
+                put(0x80610054,0x80c10050,0x7c033000)
+                jump(88,0x40820000)
+                put(0x80c10058,0x7c1d3000)
+                jump(86,0x40820000)
+                put(0x7c033000)
+                jump(86,0x41820000)
+                jump("back")
+                need(pc()==0x8118,"Unexpected wait save site.")
+                label("save")
+                put(0x90610054)
+            else:
+                jump("back")
         while pc()<0x811c: put(0x7fe00008)
         label("loop")
     elif direct:
@@ -153,7 +191,7 @@ def parent625(direct=False,branch=False,loop_return=False):
     marker(0)
     if direct: put(0x3bc00003,0x93c1005c)
     put(0x38c0ffff,0x90c10038,0x38c05600,0x90c1003c)
-    jump("fork")
+    jump("warm" if warm else "fork")
     label("back")
     if not loop_return:
         check(3,0,90)
@@ -182,13 +220,32 @@ def parent625(direct=False,branch=False,loop_return=False):
         jump(95,0x40820000)
     marker(2)
     jump(success)
+    if warm:
+        # Only the entry path visits this block. The fixed child exits
+        # without opening a shell. The parent validates the full status
+        # and restores the sentinel before entering the old fork site.
+        label("warm")
+        call(pc(),LAZY600_STUBS[0])
+        check(3,0,82,0x41800000)
+        jump(47,0x41820000)
+        put(0x90610050,0x38810038,0x38a00000)
+        call(pc(),LAZY600_STUBS[1])
+        put(0x80c10050,0x7c033000)
+        jump(83,0x40820000)
+        put(0x80c10038)
+        check(6,0x2f00,84)
+        put(0x80c1003c)
+        check(6,0x5600,85)
+        put(0x38c0ffff,0x90c10038)
+        if twin: put(0x90610058,0x83a10050)
+        jump("fork")
     label("child")
     address(3,"path")
     address(4,"argv")
     address(5,"env")
     syscall(59,71)
     jump(71)
-    for rc in (success,71,87,88,89,90,91,95,96,97,98):
+    for rc in (success,71,87,88,89,90,91,95,96,97,98)+((47,82,83,84,85) if warm else ())+((86,) if twin else ()):
         label(rc)
         put(0x38600000+rc)
         jump("exit")
@@ -204,7 +261,7 @@ def parent625(direct=False,branch=False,loop_return=False):
         blob.append(data)
     for i,note in enumerate(notes): add(i,note)
     path="/s675/relay" if branch else ("/s650/relay" if direct else "/s625/relay")
-    add("path",("/s700/relay" if loop_return else path).encode("ascii")+ZERO)
+    add("path",("/s750/relay" if twin else ("/s725/relay" if warm else ("/s700/relay" if loop_return else path))).encode("ascii")+ZERO)
     environment=("DYLD_LIBRARY_PATH=/s189:/s181:/s79:/SaharaCompat07/patched",
                  "DYLD_SHARED_REGION=avoid","DYLD_NO_FIX_PREBINDING=1")
     for k in environment: add(k,k.encode("ascii")+ZERO)
@@ -219,13 +276,14 @@ def parent625(direct=False,branch=False,loop_return=False):
     need(LAZY600_PC+len(code)<=LAZY600_END,"Parent exceeds verified text.")
     return code
 
-def verify_loop700(regions,history):
+def verify_loop700(regions,history,twin=False):
     # Match the historical wait, wait branch, argument and loop branch.
-    # In the private 7.0.0 copy only, the call moves to 80b8 so the
+    # In the private loop diagnostics, the call moves to 80b8 so the
     # 8124 back edge cannot run without a checked decrement.
     for pc,word in ((0x80b0,0x48001ba1),(0x80b4,0x48000068),
                     (0x811c,0x38600001),(0x8124,0x4bfffff8)):
-        need(history.get(pc)==word and instruction(regions,pc)==word,
+        expected=0x48000064 if twin and pc==0x80b4 else word
+        need(history.get(pc)==word and instruction(regions,pc)==expected,
              "Historical loop mismatch at %x."%pc)
     need(history.get(0x8120)==0x48001941 and
          destination520(0x8120,instruction(regions,0x8120),0)==0x80b8 and
@@ -245,6 +303,24 @@ def verify_loop700(regions,history):
                  "Invalid failure branch.")
         else:
             need(value==expected,"Invalid bounded sleep check at %x."%pc)
-    target=destination520(0x80f0,instruction(regions,0x80f0),0)
+    if twin:
+        # Check both stored PIDs, compare directions, error routes,
+        # and the sole successful exit past the save instruction.
+        for i,value in enumerate((0x80610054,0x80c10050,0x7c033000,None,
+                                  0x80c10058,0x7c1d3000,None,0x7c033000,
+                                  None,0x48000084,0x90610054)):
+            addr=0x80f0+4*i
+            w=instruction(regions,addr)
+            if value is None:
+                dest=addr+((w&65535)^32768)-32768
+                rc=88 if i==3 else 86
+                need(w>>16==(0x4182 if i==8 else 0x4082) and w&3==0 and
+                     instruction(regions,dest)==0x38600000+rc,
+                     "Invalid PID failure route.")
+            else:
+                need(w==value,"Twin PID path changed at %x."%addr)
+        target=destination520(0x8114,instruction(regions,0x8114),0)
+    else:
+        target=destination520(0x80f0,instruction(regions,0x80f0),0)
     need(target==0x8198 and instruction(regions,target)==0x80c10038,
          "Invalid final hold exit.")

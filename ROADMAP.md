@@ -34,7 +34,9 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [6.7.5](CHANGELOG.md#675-branchhold) took the historical wait branch directly to `0x811c`. [7.0.0](CHANGELOG.md#700-loopreturn) also exercised the backward branch at `0x8124` twice. Both completed three sleeps and returned to the read-only supervisor.
 
-Next, test the same parent using the fork and wait stubs a second time. Check a fixed child’s PID and distinct exit status before handing the keyboard to the next child. Keep the bounded loop and the restored supervisor. The startup parent’s own wait result and the cause of the automatic restart remain unknown. Keep service startup separate until the shell and later vector paths have been tested. The failing process in 1.70 remains unidentified.
+[7.2.5](CHANGELOG.md#725-warmwait) ran two children in sequence under one parent. [7.5.0](CHANGELOG.md#750-twinwait) verified both distinct wait PIDs and both exit statuses through the three-sleep hold.
+
+Next, put the keyboard shell first. Test whether the same parent can start and reap a fresh fixed child after keyboard logout and the bounded hold. Keep the read-only supervisor in place. The startup parent’s own wait result and the cause of the automatic restart remain unknown. Keep service startup separate until the shell and later vector paths have been tested. The failing process in 1.70 remains unidentified.
 
 ## From the console to a desktop
 

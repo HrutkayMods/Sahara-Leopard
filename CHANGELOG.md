@@ -2,6 +2,18 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 7.5.0 TwinWait
+
+**14 of 14 checks matched on the 800 MHz iBook G3.** After the separate fixed-child control returned 60, S746 started the two-child test. The keyboard shell reported PID 13 under parent 11, terminal flags 111 and stderr PID 13. It accepted `ok` and logged out. S747 confirmed two distinct child PIDs and exits 47 and 46. S748 confirmed three sleeps and an intact guard. The keyboard parent returned 75.
+
+The parent now saves the keyboard wait result at SP+84 via `0x8118` before loading the sleep argument at `0x811c`. After the hold, it checks that result against the keyboard fork PID and verifies both copies of the first PID. The [offline tests](diagnostics/test_loop700.py) include a stale first PID paired with the correct second status. The [model](diagnostics/loop700.py) reproduces the difference between 7.2.5 and 7.5.0 in that case.
+
+The parent regained terminal flags 111 and the mounts stayed read-only. The restart control at PID 17 returned 47 and the EOF control at PID 18 returned 0. Both 9L31b probes returned 41 with matching markers and paths. The run and returned `SaharaG3#` prompt fit on one screen. Code-signing warnings remained visible and the shell still lacked job control. The private suite passed 277 offline tests. The 5.0.0 startup restart remains unresolved.
+
+## 7.2.5 WarmWait
+
+**14 of 14 checks matched on the same iBook.** One supervised parent used the fork and wait stubs twice. The first child's PID and exit 47 matched. Shell PID 13 under parent 11 accepted `ok` with terminal flags 111. S722 confirmed the first wait PID and both statuses, including keyboard exit 46 at SP+56. Loading the sleep argument overwrote the second wait PID. S723 confirmed three sleeps and the guard. The parent returned 72. The read-only mounts, restart 47, EOF 0 and both 9L31b probes matched. The prompt returned without a photo pause. The private suite passed 252 offline tests.
+
 ## 7.0.0 LoopReturn
 
 **14 of 14 checks matched on the 800 MHz iBook G3.** The shell ran at PID 2 under the Sahara supervisor. The plain-shell rejection returned 64 and the fixed-child control returned 60. At S696 the keyboard shell reported PID 12, parent 11 and terminal flags 111. It accepted `ok` and logged out. S697 confirmed exit 46 at SP+56. S698 confirmed three completed sleeps and an intact guard. The keyboard parent returned 70.
