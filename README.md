@@ -4,9 +4,9 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[9.0.0 · The iBook reached a single-user shell and rebooted after logout](CHANGELOG.md#900-boottrace)**
+**[9.5.0 · The G4 mapped the console and reboot paths](CHANGELOG.md#950-pathcheck)**
 
-The shell accepted `ok`. About three seconds after logout the iBook began syncing disks, then displayed `MACH Reboot`. The expected hold failed. The recording does not establish which process triggered the reboot.
+The last iBook boot reached a single-user shell, accepted `ok` and began rebooting about three seconds after logout. The G4 found that the child reopens the console before running the shell. It also found a possible three-second reboot path in PID 1. The next test checks whether the parent can report over a freshly opened console.
 
 ## What runs on the iBook?
 
@@ -38,7 +38,7 @@ In the earlier tests below, the Sahara supervisor stays at PID 1. Each of these 
 
 ## Explore the source
 
-The [offline PowerPC model](diagnostics/loop700.py) and [instruction tests](diagnostics/test_loop700.py) cover the supervised keyboard parents through 8.5.0. The [console comparison](diagnostics/README.md#140-consolecompare), [handoff](diagnostics/README.md#130-consolehandoff) and [guarded checkpoints](diagnostics/README.md#private-queue-checkpoints) answer different questions. The hardware log separates iBook results from G4 preparation and offline checks.
+The [PowerPC path analysis](diagnostics/path950.py) and [synthetic tests](diagnostics/test_path950.py) cover the G4 investigation through 9.5.0. The [offline PowerPC model](diagnostics/loop700.py) and [instruction tests](diagnostics/test_loop700.py) cover the supervised keyboard parents through 8.5.0. The [console comparison](diagnostics/README.md#140-consolecompare), [handoff](diagnostics/README.md#130-consolehandoff) and [guarded checkpoints](diagnostics/README.md#private-queue-checkpoints) answer different questions. The hardware log separates iBook results from G4 preparation and offline checks.
 
 | Area | What you'll find |
 | --- | --- |

@@ -4,10 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **9.0.0 BootTrace reached the keyboard shell and rebooted after logout.** The [hardware log](CHANGELOG.md#900-boottrace) covers this attempt and the 8.7.5 supervised pass. A separate G4 status report after the attempt confirmed `S900 STATUS BASELINE` on the FireWire SSD. The supervisor and trial paths verified.
-- Private package `Sahara-Leopard-9.0.0-BootTrace.zip` SHA-256 `51b720507283288143a27999d7f5192cc63338f1d71d64377ecdfce610074c17`. Keep its recovery tools and the G4 Desktop backup. The suite passed 107 host tests. Last supervised pass was 8.7.5 WaitTrace, 14/14 on hardware and 402 offline tests.
-- The preflight verified 328 references. The iBook showed S901 fork PID 3 and a matching shell under PID 2. Disk syncing began about three seconds after logout. Neither parent result line appeared. Keep the restored disk on the G4 for the next check.
-- Next target is a read-only G4 comparison of console handling and the launchd reboot path. Keep any hypotheses separate from observed results.
+- **9.5.0 PathCheck completed on the G4.** [Hardware log](CHANGELOG.md#950-pathcheck). The in-memory 9.0.0 images matched preflight. Console replacement and a possible SIGILL handler route to reboot are separate leads. The live wait, signal and reboot caller remain unknown.
+- Private package `Sahara-Leopard-9.5.0-PathCheck.zip` SHA-256 `0b6c6874601369a4108a55c7832ea7a4567d44b239c84da400dd090b7531e369`. The suite passed 50 offline tests. Earlier 9.2.5 located the calls on the G4.
+- Last iBook boot was 9.0.0. The shell accepted input and the hold failed. The subsequent G4 status confirmed `S900 STATUS BASELINE`. Keep the 9.0.0 recovery tools and G4 Desktop backup. Last supervised pass was 8.7.5 WaitTrace, 14/14.
+- Next is 9.7.5 FreshConsole under the restored supervisor. After collecting the keyboard child, close only the test parent's stdout, verify EBADF, then reopen the console for the wait and sleep markers. The private ZIP passed 428 offline tests. SHA-256 `ea9aedef8dba4dd4bd8fa04de5121ad5439c48e830acf3981271a9bdc74d5f24`. Hardware result pending. Keep the boot chain unchanged.
 
 ## Project purpose and test architecture
 

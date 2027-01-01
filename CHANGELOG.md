@@ -2,6 +2,20 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 9.5.0 PathCheck
+
+**The G4 matched both 9.0.0 preflight hashes and verified the recovery copy twice.** It reconstructed the two images in memory from the restored FireWire disk. The results describe possible execution paths. The iBook has not repeated the boot trial.
+
+- **Console.** The zero return from fork reaches `0x8128`. Every route to `execl` in the bounded caller graph includes `revoke("/dev/console")` at `0x8134`, `open("/dev/console", 2)` at `0x8140` and `login_tty` at `0x8db4`. The exec arguments point to `/s400/h` and `-sh`. The graph cannot show whether the calls succeeded.
+- **Missing output.** The 9.0.0 parent used inherited stdout for both S902 and its error message. If that descriptor stopped working, both could disappear. A failed S902 write skips the three counted sleeps. The separate hold loop at `0x811c` calls sleep(1) and branches back if it returns.
+- **Restart.** The SIGILL setup at `0x7abc` yielded a candidate handler at `0x7068`. A route through `vfork`, `sync`, `sleep(3)` and `reboot(0)` exists in the model. The handler addresses for FPE, BUS and SEGV remain unresolved. The local search found no route from the other three-second sleep at `0x74a8` to that same reboot call.
+
+Neither the signal nor the reboot caller has been observed. The 9.0.0 wait result remains unknown. The [offline analysis](diagnostics/path950.py) has [35 synthetic tests](diagnostics/test_path950.py) drawn from the 50 private package checks.
+
+## 9.2.5 ConsoleMap
+
+The restored G4 setup verified the recovery copy and located one adjacent sequence of `sync` at `0x7174`, `sleep(3)` at `0x717c` and `reboot(0)` at `0x7184`. Two other reboot calls appeared at `0x12f8c` and `0x130a4`. The launchctl scan also located the console calls investigated in 9.5.0. The private suite passed 25 offline tests.
+
 ## 9.0.0 BootTrace
 
 **The single-user keyboard check worked. The post-logout hold failed.** The G4 preflight verified the recovery copy twice, reviewed 328 references and located the 524-byte parent trace at `0x1740`. It reported BASELINE before arming. That check describes the disk before the boot attempt.
