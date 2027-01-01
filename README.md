@@ -4,13 +4,9 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[10.5.0 · The G4 identified two AltiVec blocks in launchd](CHANGELOG.md#1050-waitpaths)**
+**[11.0.0 · The iBook reached the hold marker after logout](CHANGELOG.md#1100-scalarboot)**
 
-One block can run without calling `wait4`. The other follows a failed wait. We’re checking whether the G3 can run this routine using ordinary PowerPC stores. Neither block has been observed executing on the iBook.
-
-**[Last iBook boot · 10.0.0](CHANGELOG.md#1000-bootreturn)**
-
-The iBook accepted `ok` in a single-user shell. After logout, launchctl opened a fresh console and printed the matching wait result, PID 3. The iBook rebooted before we could confirm exit 46 and all five sleeps. The G4 subsequently verified the recovery baseline.
+The iBook displayed `K12345 HOLD`. After the single-user shell logged out, the startup parent matched the child PID, verified exit 46 and completed five one-second sleeps. It checked the saved values again before printing `HOLD`. How long the machine stayed there remains open.
 
 ## What runs on the iBook?
 
@@ -19,7 +15,7 @@ The 800 MHz iBook G3 runs Leopard build `9L31b` from a FireWire test disk. We ha
 | Startup path | What worked on the iBook | Where it stopped |
 | --- | --- | --- |
 | Sahara supervisor at PID 1 | [8.5.0](CHANGELOG.md#850-twokeys) accepted keyboard input in two consecutive login shells. In [9.7.5](CHANGELOG.md#975-freshconsole), the parent replaced its own closed output, reported the child PID, slept three times and returned to the recovery shell. | The tests use fixed replies under the recovery supervisor. |
-| Modified Apple launchd at PID 1 | [5.0.0](CHANGELOG.md#500-bootconsole), [9.0.0](CHANGELOG.md#900-boottrace) and [10.0.0](CHANGELOG.md#1000-bootreturn) reached a keyboard-controlled single-user shell. In 10.0.0, launchctl at PID 2 collected PID 3 and printed the result after logout. | All three trials restarted. The startup shell’s exit status, the sustained hold and the reason for the reboot remain unresolved. |
+| Modified Apple launchd at PID 1 | [5.0.0](CHANGELOG.md#500-bootconsole) and [9.0.0](CHANGELOG.md#900-boottrace) reached the keyboard shell. [10.0.0](CHANGELOG.md#1000-bootreturn) printed the wait PID before restarting. [11.0.0](CHANGELOG.md#1100-scalarboot) verified the shell exit and all five sleeps. | The diagnostic stops at a deliberate hold before normal startup. |
 
 General command entry, job control, normal service startup, the graphical login window and the Leopard desktop remain unverified.
 
@@ -42,7 +38,7 @@ In the earlier tests below, the Sahara supervisor stays at PID 1. Each of these 
 
 ## Explore the source
 
-The [10.5.0 branch model](diagnostics/event1050.py) and [tests](diagnostics/test_event1050.py) distinguish the possible paths in PID 1. The [10.0.0 offline model](diagnostics/boot1000.py) and [tests](diagnostics/test_boot1000.py) show why the wait PID alone cannot establish the exit status. The [PowerPC path analysis](diagnostics/path950.py) and [synthetic tests](diagnostics/test_path950.py) cover the G4 investigation through 9.5.0. The [offline PowerPC model](diagnostics/loop700.py) and [instruction tests](diagnostics/test_loop700.py) cover the supervised keyboard parents through 8.5.0. The [console comparison](diagnostics/README.md#140-consolecompare), [handoff](diagnostics/README.md#130-consolehandoff) and [guarded checkpoints](diagnostics/README.md#private-queue-checkpoints) answer different questions. The hardware log separates iBook results from G4 preparation and offline checks.
+The [11.0.0 trace model](diagnostics/boot1100.py) and [tests](diagnostics/test_boot1100.py) show what each character of `K12345 HOLD` verifies. The [10.5.0 branch model](diagnostics/event1050.py) and [tests](diagnostics/test_event1050.py) distinguish the possible paths in PID 1. The [10.0.0 offline model](diagnostics/boot1000.py) and [tests](diagnostics/test_boot1000.py) show why the wait PID alone cannot establish the exit status. The [PowerPC path analysis](diagnostics/path950.py) and [synthetic tests](diagnostics/test_path950.py) cover the G4 investigation through 9.5.0. The [offline PowerPC model](diagnostics/loop700.py) and [instruction tests](diagnostics/test_loop700.py) cover the supervised keyboard parents through 8.5.0. The [console comparison](diagnostics/README.md#140-consolecompare), [handoff](diagnostics/README.md#130-consolehandoff) and [guarded checkpoints](diagnostics/README.md#private-queue-checkpoints) answer different questions. The hardware log separates iBook results from G4 preparation and offline checks.
 
 | Area | What you'll find |
 | --- | --- |

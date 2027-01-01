@@ -2,6 +2,24 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 11.0.0 ScalarBoot
+
+**The iBook operator reported `K12345 HOLD` after logout.** This is the first reported completion of all five sleep checks on the modified launchd startup path. In [10.0.0](#1000-bootreturn) the recording ended in a restart after the wait PID appeared.
+
+| Output | What launchctl at PID 2 checked |
+| --- | --- |
+| `K` | The wait result matched the expected child PID, the raw status was `0x2e00` (exit 46) and the stack guard matched. |
+| `12345` | Each request for a one-second sleep returned zero and the counter matched its saved copy. |
+| `HOLD` | The PID, status and guard matched again. This is the final message before the deliberate hold loop. |
+
+The report gives no numeric PID, elapsed time after the marker or subsequent restart history. G4 recovery still needs a separate `S1100 STATUS BASELINE` report. The 11.0.0 trial changed both scalar clears, removed the VRSAVE setup and restore, and added progress writes. The outcome cannot identify which change mattered or which instruction executed in earlier trials. Normal service startup remains untested.
+
+The private package passed 140 offline tests. The public [parent model](diagnostics/boot1100.py) and [25 tests](diagnostics/test_boot1100.py) exercise the trace with synthetic inputs, including failed waits, interrupted sleeps, damaged guard values and short writes.
+
+## 10.7.5 ScalarCheck
+
+The G4 completed 40 paired comparisons in memory. Both scalar loops matched the original clears on 20 inputs each, including the 72-byte region, distinct status values, untouched surrounding bytes, general registers, count register and join at `0xcc34`. The G4 also found the VRSAVE read and write before the branch at `0xca10` and the restore at `0xcee0`. This read-only check retained all three accesses. It ended with `S1075 END` after verifying the recovery copy twice. The package passed 125 offline tests.
+
 ## 10.5.0 WaitPaths
 
 **The G4 identified two separate ways into vector code in PID 1.** The restored FireWire volume and recovery copy passed the read-only checks. The analysis used the same reconstructed launchd image as 9.5.0 and reproduced the 10.0.0 launchctl digest.
