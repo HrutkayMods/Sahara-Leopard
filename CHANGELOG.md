@@ -2,6 +2,28 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 5.3.0 SleepCheck
+
+**14 of 14 checks matched on the 800 MHz iBook G3.** The keyboard helper and login shell both reported PID 9. After logout, Bash at PID 2 received status 46. A separate PowerPC child verified the sleep import, called `sleep(1)` twice and exited with the expected status 53. Both calls returned zero. The elapsed time was about two seconds including loading.
+
+The parent verified the console and read-only mounts. Both build controls matched `9L31b` and the Sahara prompt returned. This helper resolved its sleep import at load time. The [5.0.0 restart](#500-bootconsole) remains unexplained. We have no live trace of the startup parent after logout.
+
+## 5.2.0 WaitRoute
+
+**14 of 14 checks matched.** The G4 checked the historical trial digest and modeled the instructions following the wait call. The G3 supplied three observed child statuses under the restored supervisor.
+
+| Child outcome | Status | Original target in model | Trial target in model |
+| --- | --- | --- | --- |
+| Keyboard input | 46 | `0x8094` | `0x811c` |
+| File input | 47 | `0x8094` | `0x811c` |
+| End of input | 0 | `0x8194` | `0x811c` |
+
+The trial branches to the same sleep loop whenever the wait call returns. The table gives predicted destinations. It cannot establish that the trial reached them.
+
+## 5.1.0 ConsoleWait
+
+**14 of 14 checks matched.** With the Sahara supervisor restored, the login shell at PID 16 accepted `ok`. Bash at PID 2 received status 46, resumed and started a new child that returned 47. End of input returned zero and another child returned 47. The root stayed read-only.
+
 ## 5.0.0 BootConsole
 
 **The 800 MHz iBook G3 accepted keyboard input in Bash during single-user startup.** The G4 verified the four startup images from [4.0.0](#400-boothandoff). Only the fifth image changed. It now hands control to a login shell for one fixed input check.
