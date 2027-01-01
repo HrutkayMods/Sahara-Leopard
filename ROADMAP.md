@@ -76,7 +76,9 @@ The G4 verified the restored supervisor after the trial. Retain the 11.0.0 contr
 
 [12.7.5 LoopbackMap](CHANGELOG.md#1275-loopbackmap) matched all six simulated socket and query paths. In [13.0.0 LoopbackBoot](CHANGELOG.md#1300-loopbackboot) the iBook read the flags and closed the socket. The interface was up. The G4 confirmed recovery.
 
-1. Run 13.2.5 AddressMap on the G4. Check the proposed flag change, reconstruct the IPv4 address and mask, and trace the error and close branches. Keep this check read-only. An assigned address and packet delivery still need separate evidence.
+The G4 traced the [IPv4 address](CHANGELOG.md#1325-addressmap), [IPv6 flags](CHANGELOG.md#1350-ipv6map) and [IPv6 address](CHANGELOG.md#1375-ipv6address) requests in the startup template. [14.0.0 IPv6Boot](CHANGELOG.md#1400-ipv6boot) confirmed that the iBook could read the loopback flags through an IPv6 socket. The G4 verified recovery. Address assignment and packet delivery remain untested.
+
+1. Run 14.2.5 ConfigMap on the G4. Follow the simulated open, first line and close paths for `/etc/sysctl.conf` and identify the next `stat` argument. Leave the file and system settings untouched.
 2. Keep service startup disabled while investigating the earlier reboots. Compare Apple's [console setup](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L1337-L1372) and [fatal-signal handler](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchd.c#L183-L242) with the local results.
 
 The cause of the 1.70 reboot also remains unresolved.

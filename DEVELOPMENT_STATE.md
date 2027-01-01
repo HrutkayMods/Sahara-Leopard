@@ -4,10 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **[13.0.0 LoopbackBoot](CHANGELOG.md#1300-loopbackboot) passed on the iBook.** PID 3 under PID 2 accepted `ok` and logged out. `SG UP HOLD` lasted 30 seconds. The parent read `lo0` flags and closed the socket. No address or traffic test. Private ZIP SHA-256 `1fa7df1309eb79dd722bd777141269d69871a1f79ad6fa056e70465a10af8500`, 215 offline tests.
-- **Recovery confirmed.** The G4 reported `S1300 STATUS BASELINE` on the FireWire test SSD. Keep the backup disconnected, retain the Desktop recovery copy and preserve the original 5.1.0 helper. Use only the corrected r2 kit for the earlier 12.0.0 QueueBoot control.
-- **[12.7.5 LoopbackMap](CHANGELOG.md#1275-loopbackmap) passed on the G4.** Six paths matched, including the successful query branch to `0x8eac`. Private ZIP SHA-256 `9f194f0625a15152bb3ffa478aa5ea3eef04ddb73c27d5c1a646d75016fed0a2`, 275 offline tests.
-- **Pending G4 test.** Private `Sahara-Leopard-13.2.5-AddressMap.zip` SHA-256 `db8939ee54fcf9514ced9ecc6b99e04935ddf6300767acc3252b7547eefe6690` passed 300 offline tests. Check the flag setter and proposed IPv4 address record against the local template. Review any unresolved instructions before proceeding. No iBook boot or live network operation is needed.
+- **[14.0.0 IPv6Boot](CHANGELOG.md#1400-ipv6boot) passed on the iBook.** PID 3 under PID 2 accepted `ok` and logged out. `6G UP HOLD` lasted 30 seconds. The IPv6 socket, flags query and close succeeded. No live address or traffic test. Private ZIP SHA-256 `6bd90504a536bf246fe1c950cd1e9c70180f5d3cd33d856abe01d7dd54fb27dd`, 240 offline tests.
+- **Recovery confirmed.** The G4 reported `S1400 STATUS BASELINE` on the FireWire test SSD. Keep the backup disconnected, retain the Desktop recovery copy and preserve the original 5.1.0 helper. Keep 13.0.0 as the IPv4 control and use the corrected r2 kit for 12.0.0.
+- **G4 checks confirmed through [13.7.5](CHANGELOG.md#1375-ipv6address).** The template proposes `127.0.0.1/8` and `::1/128`, then `fopen("/etc/sysctl.conf", "r")`. No settings were applied.
+- **Pending G4 test.** Private `Sahara-Leopard-14.2.5-ConfigMap.zip` SHA-256 `1b3a3d4dd312ec23585ce28a18d8d7481bdafe236a0afed522531dab2ec33570` passed 375 offline tests. Trace file handling and resolve the next stat argument from the template. No iBook boot or live configuration access is needed.
 - Keep [11.0.0](CHANGELOG.md#1100-scalarboot) as the scalar startup control and 9.7.5 as the last supervised pass.
 
 ## Project purpose and test architecture
@@ -26,7 +26,7 @@ The standalone Sahara console supervisor currently provides the known recovery b
 ## Development and publication rules
 
 - Pause only when the next row or live output group would exceed 46 lines. Count wrapped rows, child output and expected warnings. Avoid forced stops between phases.
-- After confirmed 6.0.0, publish GitHub milestone updates after each hardware-confirmed X.5.0 and X.0.0 (e.g. 6.5.0, 7.0.0). Do not publish a hardware pass before evidence is received.
+- Publish GitHub updates only after a hardware-confirmed major version (X.0.0). Include intermediate results in that update. The next publication after 14.0.0 is 15.0.0.
 - After confirmed 6.0.0, target 25 offline development tests/iterations between real G3 hardware checkpoints, unless an experiment needs earlier targeted hardware verification. Track actual individual test counts separately from the number of development steps.
 - Keep the project public, preserve the existing README credits, and keep the published source free of Apple executables, OS images and raw memory dumps.
 - Keep the checkpoint package README first, include copy/paste commands, preserve short stage directories and check commands (`s<number>`, `c.sh`, `c`) and simple y/n prompts where applicable.

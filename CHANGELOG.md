@@ -2,6 +2,32 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 14.0.0 IPv6Boot
+
+**The 800 MHz iBook G3 displayed `6G UP HOLD` for 30 seconds.** With root mounted read-only, the keyboard shell reported PID 3, parent 2, `tty=111` and stderr PID 3. It accepted `ok` and logged out. The G4 subsequently reported **`S1400 STATUS BASELINE`** on the FireWire test SSD.
+
+| Marker | What the parent verified |
+| --- | --- |
+| `6` | The child PID matched, the wait status was zero and an IPv6 datagram socket opened. |
+| `G` | The `SIOCGIFFLAGS` request for `lo0` returned zero. |
+| `UP HOLD` | Close returned zero. The saved values, guards and interface name passed. Both `IFF_LOOPBACK` and `IFF_UP` were set. The parent entered the deliberate hold. |
+
+The 497-byte parent trace differs from the IPv4 control in two bytes. The socket family changed from 2 to 30 and the first marker changed from `S` to `6`. The keyboard helper has its own version label. The trial did not assign an address, verify `::1`, send packets, process settings or start services. The private boot suite passed 240 offline tests. The [public simulation](diagnostics/boot1400.py) and [25 tests](diagnostics/test_boot1400.py) use synthetic inputs.
+
+## 13.7.5 IPv6Address
+
+The G4 resolved the pointer at `0xc5dc` to `_in6addr_loopback`. All six modeled 120-byte records matched across three descriptors and two address fixtures. The proposed loopback request uses `::1/128` and two infinite lifetimes. The three exit paths reached `0x85c8` on address error, `0x85f8` on close error and `0x8618` on success. The next call at `0x8658` would open `/etc/sysctl.conf` in mode `r`. The G4 reached `S1375 END` without opening that file. The private suite passed 350 offline tests.
+
+## 13.5.0 IPv6Map
+
+The G4 matched both 32-byte `lo0` records and all 28 simulated paths for the IPv6 socket and flag requests. The model assumed the saved pointers from the successful IPv4 route. The success path reached `0x8544` before clearing a 120-byte address record. The G4 reached `S1350 END`. The private suite passed 325 offline tests.
+
+## 13.2.5 AddressMap
+
+The G4 reached `S1325 END` after matching 24 simulated flag updates, three IPv4 records and three result paths. The original code would set the UP bit and request `127.0.0.1` with mask `255.0.0.0`. A successful close leads to IPv6 setup at `0x8474`. The private suite passed 300 offline tests.
+
+All three G4 checks modeled the local template without making a live interface change. Compare the [launchctl setup sequence](https://github.com/apple-oss-distributions/launchd/blob/launchd-258.25/launchd/src/launchctl.c#L2664-L2725).
+
 ## 13.0.0 LoopbackBoot
 
 **The iBook displayed `SG UP HOLD` for 30 seconds after logout.** With the root mounted read-only, the shell reported PID 3, parent 2, `tty=111` and stderr PID 3. It accepted the single reply `ok` and logged out.
