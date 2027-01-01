@@ -4,13 +4,13 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[6.0.0 · The iBook G3 passed all 16 supervised checks](CHANGELOG.md#600-lazywait)**
+**[6.5.0 · The iBook G3 passed 14/14 checks after keyboard logout](CHANGELOG.md#650-directhold)**
 
-A diagnostic built locally from a verified copy of `launchctl` used its existing fork, wait and sleep stubs. The parent collected the expected child PID and exit 46, slept three times and returned 60. A separate keyboard test returned 59. The root stayed read-only and the Sahara prompt returned.
+The supervised keyboard parent went straight from waiting for the shell to a three-second hold. After all three sleep calls returned, it verified the saved child PID, exit 46 and stack guard. The test finished on one screen, with a read-only root and the Sahara prompt back.
 
 During [5.0.0](CHANGELOG.md#500-bootconsole), the single-user shell accepted keyboard input and logged out. The iBook then restarted unexpectedly. We still need to establish whether the startup parent reached its wait loop. General command entry, job control, normal service startup and a desktop remain unverified.
 
-The [hardware log](CHANGELOG.md) covers results through 6.0.0. Try the [6.0.0 offline model](diagnostics/lazy600.py) with its [instruction tests](diagnostics/test_lazy600.py). The [published console diagnostics](diagnostics/README.md#410-through-430) cover builds through 4.3.0.
+The [hardware log](CHANGELOG.md) covers results through 6.5.0. The [offline PowerPC model](diagnostics/hold650.py) and [instruction tests](diagnostics/test_hold650.py) compare the two keyboard wait paths. The [published console diagnostics](diagnostics/README.md#410-through-430) cover builds through 4.3.0.
 
 ## What runs on the iBook?
 

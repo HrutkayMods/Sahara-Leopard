@@ -30,7 +30,9 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [5.7.0](CHANGELOG.md#570-tracewait) identified the import differences. [5.8.0](CHANGELOG.md#580-boundarywait) and [5.9.0](CHANGELOG.md#590-linkedwait) traced the keyboard wait and linked calls. [6.0.0](CHANGELOG.md#600-lazywait) verified the existing lazy stubs with a fixed child under Sahara.
 
-Next, run the keyboard child under the same lazy-stub parent and compare the call sites with the startup path. Keep the supervisor in place. The startup parent’s own wait result and the cause of the automatic restart remain unknown. Keep service startup separate until the shell and later vector paths have been tested. The failing process in 1.70 remains unidentified.
+[6.2.5](CHANGELOG.md#625-lazykeyboard) combined the keyboard relay and lazy stubs. [6.5.0](CHANGELOG.md#650-directhold) delayed validation until the three sleep calls had returned. Both ran under the restored Sahara supervisor.
+
+Next, test the historical branch directly to the sleep argument at `0x811c`. Keep the loop bounded and retain the read-only supervisor baseline. The startup parent’s own wait result and the cause of the automatic restart remain unknown. Keep service startup separate until the shell and later vector paths have been tested. The failing process in 1.70 remains unidentified.
 
 ## From the console to a desktop
 

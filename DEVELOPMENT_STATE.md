@@ -4,10 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **6.0.0 LazyWait passed 16/16 on the iBook G3.** See the [hardware log](CHANGELOG.md#600-lazywait) for the video and photo results, including 5.7.0 through 5.9.0.
-- Private package `Sahara-Leopard-6.0.0-LazyWait.zip` SHA-256 `29b011ffc5b9164dafee55c5490fd64c6ba29c5121e8b4fcefc55cfe716c14d1`. Recover this exact ZIP or a newer verified private checkpoint before changing the installer. All 127 offline tests passed on recheck. The [public subset](diagnostics/lazy600.py) reproduces the PPC routine with eight standalone model tests.
-- G4 staging used `bash stage600.sh`. On the restored supervisor, `source /s600/c.sh` then `s600 c` returned 60 from the fixed-child parent and 59 from the separate keyboard parent. Root remained read-only, recovery checks passed and the prompt returned. Preserve the G4 recovery folder and earlier stages. No startup trial is armed.
-- Next private target is 6.2.5 after 25 development steps. Combine the keyboard child with the verified lazy stubs under Sahara. Keep a bounded hold, test failure paths and pause for photos within 46 lines including live output. Next scheduled public update is 6.5.0 after hardware evidence.
+- **6.5.0 DirectHold passed 14/14 on the 800 MHz iBook G3.** See the [hardware log](CHANGELOG.md#650-directhold) for this result and 6.2.5.
+- Private package `Sahara-Leopard-6.5.0-DirectHold.zip` SHA-256 `3792e078f11b26c8d6129a31bb27ffbfa042f4d1a42aed5e3007391f54d7f7f7`. Recover this exact ZIP or the newer private checkpoint before changing the installer. The full package passed 177 offline tests. The [public parent routines](diagnostics/hold650.py) have 15 offline instruction tests.
+- Stage with `bash stage650.sh` on the G4. The confirmed G3 commands were `source /s650/c.sh` then `s650 c`. The fixed-child parent returned 60. The keyboard parent returned 65 after three sleeps, a PID match and exit 46. The mounts stayed read-only and the prompt returned on the same screen. Preserve the G4 recovery folder, supervisor and earlier stages. No startup trial is armed.
+- Next private target is 6.7.5. Test the branch from `0x80b4` directly to `0x811c` with a bounded loop. Loading the sleep argument replaces the wait return register. Keep the exit-status check and distinguish it from 6.5.0's saved wait PID check. The next scheduled GitHub update follows hardware confirmation of 7.0.0.
 
 ## Project purpose and test architecture
 
@@ -17,7 +17,7 @@ The standalone Sahara console supervisor currently provides the known recovery b
 
 ## Open issues / next direction
 
-- 5.0.0 startup reached the single-user Bash keyboard check but restarted unexpectedly after logout. 6.0.0 verifies the supervised parent wait, sleep and saved-state path, not the live startup parent's own post-logout execution. Do not claim the restart has been resolved.
+- 5.0.0 startup reached the single-user Bash keyboard check but restarted unexpectedly after logout. 6.5.0 verified the supervised wait and sleep path. The live startup parent's post-logout execution remains unobserved. Do not claim the restart has been resolved.
 - Establish whether the startup parent reaches its own wait and hold path before attempting ordinary service startup.
 - The cause of the 1.70 PID 1 trial reboot remains unidentified. General command entry, job control, native service startup, login and graphical desktop remain unverified.
 - Keep root read-only and service callbacks disabled for diagnostic runs; keep a recoverable G4 baseline and verify restoration after startup trials. Retain regression checks and do not sacrifice a working system for an experiment.
@@ -25,7 +25,7 @@ The standalone Sahara console supervisor currently provides the known recovery b
 
 ## Development and publication rules
 
-- Pause for photographs at most every 46 lines. Account for direct child and loader output. Video was an exception for 6.0.0.
+- Pause only when the next row or live output group would exceed 46 lines. Count wrapped rows, child output and expected warnings. Avoid forced stops between phases.
 - After confirmed 6.0.0, publish GitHub milestone updates after each hardware-confirmed X.5.0 and X.0.0 (e.g. 6.5.0, 7.0.0). Do not publish a hardware pass before evidence is received.
 - After confirmed 6.0.0, target 25 offline development tests/iterations between real G3 hardware checkpoints, unless an experiment needs earlier targeted hardware verification. Track actual individual test counts separately from the number of development steps.
 - Keep the project public, preserve the existing README credits, and keep the published source free of Apple executables, OS images and raw memory dumps.

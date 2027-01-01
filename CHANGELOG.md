@@ -2,6 +2,20 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 6.5.0 DirectHold
+
+**14 of 14 checks matched on the 800 MHz iBook G3.** The fixed-child control returned 60. At S646 the keyboard parent forked shell PID 12 under parent 11. The shell reported terminal flags 111, accepted `ok` and logged out. The parent saved the wait result and entered the sleep loop without printing or checking the result first. S647 confirmed the matching child PID and exit 46 at SP+56 after the hold. S648 confirmed three successful sleeps and an intact guard. The parent returned 65.
+
+The terminal and read-only mounts matched after the relay. The next child returned 47 and the EOF control returned 0. Both build checks found 9L31b with status 41. The final photograph shows the whole test and the returned `SaharaG3#` prompt with no photo pause. Job control remained unavailable. Mount and diagnostic code-signing warnings were visible.
+
+The supervised branch at `0x80b4` lands at `0x8118` to save the wait PID before `0x811c` loads the sleep argument. The [5.0.0 trial](#500-bootconsole) jumped directly to `0x811c`. The original restart remains unexplained. No startup files changed.
+
+The private package passed 177 offline tests. The [public generator](diagnostics/hold650.py) reproduces both supervised keyboard parent routines. Its [15 tests](diagnostics/test_hold650.py) simulate external calls and include the difference in when a wait mismatch is detected.
+
+## 6.2.5 LazyKeyboard
+
+**14 of 14 checks matched.** The keyboard relay ran under the parent using the existing fork, wait and sleep stubs. It checked shell PID 12 under parent 11 and exit 46 before the three sleeps. S623 confirmed the saved state and the parent returned 62. Both restart and EOF checks passed. The read-only root and the returned prompt were visible. The forced photo stop proved unnecessary, so 6.5.0 pauses only when the next output would exceed 46 lines.
+
 ## 6.0.0 LazyWait
 
 **16 of 16 checks matched on the 800 MHz iBook G3.** The recording shows S595 before fork, S596 after the parent collected the matching PID and exit 46, and S597 after all three sleeps returned zero with saved state intact. The parent returned 60. The diagnostic used the existing fork, waitpid and sleep stubs in a private copy of launchctl with a custom entry point. The recording cannot establish exactly when dyld bound those symbols.
