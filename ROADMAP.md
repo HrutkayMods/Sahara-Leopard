@@ -26,7 +26,9 @@ The [1.70 trial](CHANGELOG.md#170-pid1trial) reached the loader’s initializer 
 
 [5.1.0](CHANGELOG.md#510-consolewait) measured status 46 under the restored supervisor. [5.2.0](CHANGELOG.md#520-waitroute) traced the trial’s unconditional branch after the wait call. [5.3.0](CHANGELOG.md#530-sleepcheck) verified two calls to `sleep(1)` in a separate child.
 
-Next, test waiting for a child and sleeping in the same supervised process. The startup parent’s own wait result and the cause of the automatic restart remain unknown. Keep service startup separate until the shell and later vector paths have been tested. The failing process in 1.70 remains unidentified.
+[5.4.0](CHANGELOG.md#540-waitsleep) combined a child wait and two sleeps in one PowerPC parent. [5.5.0](CHANGELOG.md#550-keywait) added the keyboard shell to that sequence. [5.6.0](CHANGELOG.md#560-loopwait) verified three calls from one location with the wait status at SP+56.
+
+Next, compare the startup and supervised programs' import records and test the parent with loader tracing enabled. The startup parent’s own wait result and the cause of the automatic restart remain unknown. Keep service startup separate until the shell and later vector paths have been tested. The failing process in 1.70 remains unidentified.
 
 ## From the console to a desktop
 

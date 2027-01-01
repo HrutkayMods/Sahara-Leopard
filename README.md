@@ -4,13 +4,13 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[5.3.0 · Two one-second sleep calls completed on the iBook G3](CHANGELOG.md#530-sleepcheck)**
+**[5.6.0 · The iBook G3 completed three sleep calls after keyboard logout](CHANGELOG.md#560-loopwait)**
 
-The 800 MHz iBook G3 passed all 14 checks with the Sahara supervisor restored. Bash received status 46 after the keyboard check. A separate PowerPC helper called `sleep(1)` twice. Both calls returned zero in about two seconds total. The root stayed read-only and the Sahara prompt returned.
+The 800 MHz iBook G3 passed all 14 checks on the second run under the restored Sahara supervisor. The first run stopped at keyboard input. On retry the parent collected the correct shell exit, called `sleep(1)` three times from one location and verified the saved PID, status and adjacent guard. The root stayed read-only and the Sahara prompt returned.
 
 During [5.0.0](CHANGELOG.md#500-bootconsole), the single-user shell accepted keyboard input and logged out. The iBook then restarted unexpectedly. We still need to establish whether the startup parent reached its wait loop. General command entry, job control, normal service startup and a desktop remain unverified.
 
-The [hardware log](CHANGELOG.md) covers results through 5.3.0. The [published console diagnostics](diagnostics/README.md#410-through-430) cover builds through 4.3.0.
+The [hardware log](CHANGELOG.md) covers results through 5.6.0. The [published console diagnostics](diagnostics/README.md#410-through-430) cover builds through 4.3.0.
 
 ## What runs on the iBook?
 

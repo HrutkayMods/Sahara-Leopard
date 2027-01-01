@@ -2,6 +2,20 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 5.6.0 LoopWait
+
+**14 of 14 checks matched on the second run.** The first attempt printed `STOP keyboard`. The parent reported status 89 at S557 because the child did not return the required exit 46. That attempt stopped before the sleep loop. The screen does not establish why the keyboard check failed.
+
+On retry the shell at PID 22 accepted `ok`. Parent 21 collected the matching PID and exit 46 using the status slot at SP+56. All three calls to `sleep(1)` from the same instruction returned zero. The saved PID, status and adjacent guard were intact. The parent returned 56, the read-only mounts matched and the Sahara prompt returned. The original [5.0.0 restart](#500-bootconsole) remains unexplained.
+
+## 5.5.0 KeyWait
+
+**14 of 14 checks matched.** The native parent at PID 11 waited for the keyboard shell at PID 12 to exit with 46. It then called `sleep(1)` at two separate locations. Both calls returned zero and the parent returned 55. The iBook returned to the supervisor's prompt with the root still read-only.
+
+## 5.4.0 WaitSleep
+
+**14 of 14 checks matched.** One native PowerPC parent collected the expected child PID and exit 46, completed two one-second sleeps and returned 54. The run took about two seconds for that helper. The keyboard test ran separately. The read-only root and both build controls matched.
+
 ## 5.3.0 SleepCheck
 
 **14 of 14 checks matched on the 800 MHz iBook G3.** The keyboard helper and login shell both reported PID 9. After logout, Bash at PID 2 received status 46. A separate PowerPC child verified the sleep import, called `sleep(1)` twice and exited with the expected status 53. Both calls returned zero. The elapsed time was about two seconds including loading.
