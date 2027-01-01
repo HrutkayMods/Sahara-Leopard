@@ -2,6 +2,28 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 5.0.0 BootConsole
+
+**The 800 MHz iBook G3 accepted keyboard input in Bash during single-user startup.** The G4 verified the four startup images from [4.0.0](#400-boothandoff). Only the fifth image changed. It now hands control to a login shell for one fixed input check.
+
+- The launcher matched all five arguments. The single-user banner reported a read-only root and no filesystem check.
+- The PowerPC helper and Bash both printed `00000003`. Bash reported PID 3, parent PID 2 and terminal flags `111` for standard input, output and error. The standard error line also reported PID 3.
+- The shell read `ok` as data, confirmed the keyboard and PID match, then printed `logout`.
+
+The success message precedes shell exit. The screen did not show the parent’s wait result. General command entry, job control, normal service startup and a desktop remain unverified. Manual G4 restoration and a separate baseline check are pending.
+
+## 4.9.0 AutoReturn
+
+**14 of 14 matched under the Sahara supervisor.** With only standard error connected to the terminal, the shell reported `001` and returned 47. The keyboard case reported `111` and returned 46. A child reached end of input and returned zero. A fresh child then returned 47.
+
+## 4.8.0 AutoConsole
+
+**14 of 14 matched under the Sahara supervisor.** Bash detected the keyboard console without a forced interactive flag. The helper and shell agreed on PID 30. The keyboard check returned 46, the noninteractive file check returned 47 and empty input returned zero.
+
+## 4.7.0 PIDCheck
+
+**14 of 14 matched under the Sahara supervisor.** The shell rejected a missing PID with status 97 and an incorrect PID with 98. On the keyboard path, Bash verified the helper’s PID 40 and returned 46. The parent verified the console and read-only mounts after the handoff.
+
 ## 4.6.0 DirectConsole
 
 **14 of 14 matched on the iBook G3.** DirectConsole ran the keyboard shell in the foreground without capturing its output. The test shell closed descriptors 3 and 4 in each direct child. S457 compared the captured file case automatically. For S458 the console photo showed both the helper and Bash printing `0000002d`, matching decimal PID 45 on stdout and stderr.

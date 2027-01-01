@@ -4,13 +4,13 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
-**[4.6.0 · DirectConsole verified the PowerPC handoff on the iBook G3 console](CHANGELOG.md#460-directconsole)**
+**[5.0.0 · BootConsole accepted keyboard input during single-user startup on the iBook G3](CHANGELOG.md#500-bootconsole)**
 
-The helper and the interactive login shell both reported PID 45. The shell read keyboard input and printed to both output streams with the extra reporting descriptors closed. PID 2 resumed, verified the read-only mounts and returned to the Sahara prompt. All 14 checks matched.
+The [4.0.0 trial](CHANGELOG.md#400-boothandoff) stopped at the login shell handoff. In 5.0.0, the same startup path reached Bash. The PowerPC helper and the shell both reported PID 3 under parent PID 2. The shell accepted `ok` from the keyboard, printed the success message and logged out.
 
-[4.4.0](CHANGELOG.md#440-relayreturn) checked shell exits and relaunches. [4.5.0](CHANGELOG.md#450-consoleio) verified the terminal streams using a separate reporting channel. These checks run under the restored Sahara supervisor. The [4.0.0 startup trial](CHANGELOG.md#400-boothandoff) reached a diagnostic in the shell’s place. An interactive shell from that startup path, normal service startup and the desktop remain untested.
+The shell ran one fixed input check. General command entry, job control, normal service startup and a desktop remain unverified. The trial requires a manual G4 restore. Recovery confirmation is pending.
 
-This update records hardware results through 4.6.0. The [published console diagnostics](diagnostics/README.md#410-through-430) cover builds through 4.3.0.
+The [hardware log](CHANGELOG.md) includes the supervised console tests through 4.9.0 and the 5.0.0 boot result. The [published console diagnostics](diagnostics/README.md#410-through-430) cover builds through 4.3.0.
 
 ## What runs on the iBook?
 
