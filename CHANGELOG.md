@@ -10,7 +10,7 @@ The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are r
 - The PowerPC helper and Bash both printed `00000003`. Bash reported PID 3, parent PID 2 and terminal flags `111` for standard input, output and error. The standard error line also reported PID 3.
 - The shell read `ok` as data, confirmed the keyboard and PID match, then printed `logout`.
 
-The success message precedes shell exit. The screen did not show the parent’s wait result. General command entry, job control, normal service startup and a desktop remain unverified. The post-trial G4 status check returned `S500 STATUS BASELINE`, confirming that the Sahara supervisor was active and the trial paths were clear. This check covers the startup files only.
+The tester reported an **unexpected automatic restart** and captured the photo on the second attempt. The keyboard check passed. The expected hold after logout remains unverified. The photo ends at `logout` and shows neither the parent’s wait result nor the cause of the restart. General command entry, job control, normal service startup and a desktop remain unverified. The post-trial G4 status check returned `S500 STATUS BASELINE`, confirming that the Sahara supervisor was active and the trial paths were clear. This check covers the startup files only.
 
 ## 4.9.0 AutoReturn
 
