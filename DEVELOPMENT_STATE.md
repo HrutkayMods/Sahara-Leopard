@@ -4,9 +4,9 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **[17.0.0 OptionProbe](CHANGELOG.md#1700-optionprobe) passed on the iBook, front end only.** Private `/s1700/fsck` loaded the three Sahara libraries and rejected `-Z` with status 8. No device argument. Mount checks passed and the shell returned. The G4 verified the supervisor and installed only `c.sh` and `fsck` in `/s1700`. No restore required. Keep `/s1600` and `/s1700` as controls.
-- **Reproduction.** Private `Sahara1700.zip` SHA-256 `16f2f919091732804c31d0f1c4e34e59496040a991215a1f71539b8941fbc4c4`, 631 offline tests. Private front-end SHA-256 `237854a4832e1c879c7d58ac2576ea4bb81f15698422908c730b4001adbb6f67`. See the [G4 results](CHANGELOG.md#1675-helperargs) and [offline model](diagnostics/option1700.py).
-- **Next G4 check.** 17.2.5 HfsOutput is pending. Trace the internal output routine at `0x2460c` before attempting the deferred HFS usage path. Keep both tools inactive during analysis. Verify disk health independently before another normal boot.
+- **[18.0.0 UsageProbe](CHANGELOG.md#1800-usageprobe) passed on the iBook.** Private `/s1800/fsck_hfs -Z` loaded the three expected libraries and returned 1. All twelve usage messages matched. Mounts stayed read-only and the shell returned. The helper ran without a device under the recovery supervisor. Keep `/s1600`, `/s1700` and `/s1800` as controls. No PID 1 restore required.
+- **Reproduction.** Private `Sahara1800.zip` SHA-256 `2ce9f9e00ddcf88c55e0eec806dacc3405322dfc4903fe247965aebe0cff5b0d`, 724 offline tests. Private helper SHA-256 `6f5a6ff29d9bd906cb4f03a0c3e0e94034ef662461154f3a95cbac667303db55`. See [G4 model](CHANGELOG.md#1775-usagemap) and [public checks](diagnostics/usage1800.py).
+- **Next G4 check.** 18.2.5 StartupExec is pending. Inspect the `/s214/launchctl` template around `execvp` and trace references to helper arguments without running either checker. The G3 has tested the two private tools separately. Verify the volume independently before another normal startup.
 - **Normal startup remains unresolved.** [15.0.0](CHANGELOG.md#1500-verboseboot) halted after subtype errors and `fsck failed!`. The G4 confirmed restoration. Keep 14.0.0 as the single-user IPv6 control and 11.0.0 as the scalar control. Preserve the offline backup, Desktop recovery copy and original 5.1.0 helper.
 
 ## Project purpose and test architecture
@@ -25,7 +25,7 @@ The standalone Sahara console supervisor currently provides the known recovery b
 ## Development and publication rules
 
 - Pause only when the next row or live output group would exceed 46 lines. Count wrapped rows, child output and expected warnings. Avoid forced stops between phases.
-- Publish GitHub updates only after a hardware-confirmed major version (X.0.0). Include intermediate results in that update. The next publication after 17.0.0 is 18.0.0.
+- Publish GitHub updates only after a hardware-confirmed major version (X.0.0). Include intermediate results in that update. The next publication after 18.0.0 is 19.0.0.
 - After confirmed 6.0.0, target 25 offline development tests/iterations between real G3 hardware checkpoints, unless an experiment needs earlier targeted hardware verification. Track actual individual test counts separately from the number of development steps.
 - Keep the project public, preserve the existing README credits, and keep the published source free of Apple executables, OS images and raw memory dumps.
 - Keep the checkpoint package README first, include copy/paste commands, preserve short stage directories and check commands (`s<number>`, `c.sh`, `c`) and simple y/n prompts where applicable.

@@ -2,6 +2,32 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 18.0.0 UsageProbe
+
+**The 800 MHz iBook G3 printed all twelve expected HFS usage messages.** Shell PID 2 ran under the Sahara supervisor at PID 1 with the root mounted read-only. The operator sourced `/s1800/c.sh` and ran `s1800 c`.
+
+| Observation | Result |
+| --- | --- |
+| Loaded images | `/s1800/fsck_hfs` and the private `libgcc_s.1.dylib`, `libSystem.B.dylib` and `libmathCommon.A.dylib` from `/SaharaCompat07/patched` |
+| Invalid option | `/s1800/fsck_hfs: illegal option -- Z`, followed by all twelve usage messages and the expected status `1` |
+| Recovery | `S1800 END. 12/12 usage messages, private libraries and mounts OK.` followed by `SaharaG3#` |
+
+The private helper uses the subtype-0 PPC32 slice and redirects twelve usage calls to the existing `fprintf` stub. Kernel code-signing notices appeared during the completed run. The script compared the full captured help text and the mount listings before and after the command. The G3 ran the helper directly, separately from the [17.0.0 front end](#1700-optionprobe). No device argument, filesystem check, repair, or normal boot was involved. The original logging path remains untested on hardware.
+
+The private package passed 724 offline tests. The [public model](diagnostics/usage1800.py) has [25 synthetic tests](diagnostics/test_usage1800.py).
+
+## 17.7.5 UsageMap
+
+The G4 modeled twelve direct calls to `fprintf` at `0x260f4` followed by `exit(1)`. Reversing the edits restored the reference slice byte for byte. In the separate model of the original logger, persistent error 30 produced 60 deferred open attempts and 60 one-second sleep requests. Success on attempt 60 gave 59 sleeps. Errors 2 and 13 stopped after one attempt. These counts assume the forked child reaches the loop. They are simulated counts, not elapsed time measured on the iBook.
+
+## 17.5.0 LogPaths
+
+The G4 found append mode and a second open site in the exit handler. In the setup model, if the initial open fails and buffer allocation succeeds, the program reaches exit-handler registration without starting a worker. With the exit guard clear, a root process can fork a child to retry the log open.
+
+## 17.2.5 HfsOutput
+
+The G4 traced the original usage printer at `0x2460c` to code that can open `/var/log/fsck_hfs.log`. The three G4 scans inspected files as data. None ran a checker or opened its log.
+
 ## 17.0.0 OptionProbe
 
 **The private fsck front end passed its invalid-option test on the 800 MHz iBook G3.** The G4 staged only `/s1700/c.sh` and `/s1700/fsck`. The recovery supervisor remained at PID 1. The iBook ran the test in shell PID 2 with a read-only root.

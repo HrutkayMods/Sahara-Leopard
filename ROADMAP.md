@@ -90,9 +90,13 @@ The G4 [identified the subtype mismatch](CHANGELOG.md#1550-subtypecheck) and [ve
 
 ## 17.0.0 filesystem tool startup
 
-The [G4 analysis](CHANGELOG.md#1675-helperargs) traced the absolute HFS path and argument layout. [17.0.0](CHANGELOG.md#1700-optionprobe) confirmed that a private `fsck` can load on the iBook and reject an invalid option. The HFS helper remains untested.
+The [G4 analysis](CHANGELOG.md#1675-helperargs) traced the absolute HFS path and argument layout. [17.0.0](CHANGELOG.md#1700-optionprobe) confirmed that a private `fsck` can load on the iBook and reject an invalid option. The HFS helper was deferred at that checkpoint.
 
-1. Trace the twelve calls to `0x2460c` from the HFS usage routine on the G4. Check for logging, file access and unresolved transfers before deciding whether to run a no-device test.
+## 18.0.0 HFS usage output
+
+[UsageProbe](CHANGELOG.md#1800-usageprobe) confirmed that the private HFS helper loaded and returned status 1 after printing all twelve help messages. The [G4 analysis](CHANGELOG.md#1775-usagemap) explains why the diagnostic uses direct output. The two private programs have run separately. Their normal startup handoff remains unverified.
+
+1. Trace the startup template’s `execvp` site at `0x6648` on the G4. Look for callers and argument references for `sysctl` and `fsck`. Distinguish this lookup from the front end’s absolute `/sbin/fsck_hfs` path.
 2. Verify the test volume independently before another normal startup. Preserve the filesystem check and the recovery path.
 3. Establish which libraries and executables the normal startup child actually uses before attributing the 15.0.0 halt to one file.
 
