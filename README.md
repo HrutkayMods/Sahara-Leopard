@@ -4,9 +4,13 @@ An experimental project to bring Mac OS X Leopard to unsupported PowerPC G3 Maci
 
 This is based off of the Sorbet Leopard project by z970. He did the underlying modifications to streamline Leopard for PPC and it is a great foundation to start with. Thank you z970 for your hard work! Link to Sorbet: https://forums.macrumors.com/threads/sorbet-leopard-your-power-mac-unleashed.2300924/
 
+**[17.0.0 · Leopard’s fsck reached its option parser on the iBook G3](CHANGELOG.md#1700-optionprobe)**
+
+The iBook loaded a private copy of `fsck` with all three expected Sahara libraries. We deliberately gave it an invalid option, `-Z`, and no disk name. It rejected the option, returned the expected status `8` and handed control back to the read-only shell. The G4 held back `fsck_hfs` for further analysis. This test tells us the front end can start. Disk health and normal startup remain open questions.
+
 **[16.0.0 · Leopard’s sysctl read the iBook’s CPU type and subtype](CHANGELOG.md#1600-sysctlprobe)**
 
-A private copy of `sysctl` ran under the Sahara supervisor on the 800 MHz iBook G3. It loaded all three expected Sahara libraries, reported CPU type `18` and subtype `9`, and exited with status `0`. The root volume stayed read-only. The next question is how Leopard selects its filesystem checker during normal startup.
+A private copy of `sysctl` ran under the Sahara supervisor on the 800 MHz iBook G3. It loaded all three expected Sahara libraries, reported CPU type `18` and subtype `9`, and exited with status `0`. The root volume stayed read-only.
 
 **[15.0.0 · The iBook reached normal System startup](CHANGELOG.md#1500-verboseboot)**
 
@@ -28,7 +32,7 @@ The 800 MHz iBook G3 runs Leopard build `9L31b` from a FireWire test disk. Two r
 
 | Startup path | What worked on the iBook | Where it stopped |
 | --- | --- | --- |
-| Sahara supervisor at PID 1 | [8.5.0](CHANGELOG.md#850-twokeys) accepted keyboard input in two consecutive login shells. In [9.7.5](CHANGELOG.md#975-freshconsole), the parent replaced its own closed output, reported the child PID, slept three times and returned to the recovery shell. [16.0.0](CHANGELOG.md#1600-sysctlprobe) read both CPU values with a private `sysctl`. | The supervisor returned to `SaharaG3#` with the root still read-only. |
+| Sahara supervisor at PID 1 | [8.5.0](CHANGELOG.md#850-twokeys) accepted keyboard input in two consecutive login shells. In [9.7.5](CHANGELOG.md#975-freshconsole), the parent replaced its own closed output, reported the child PID, slept three times and returned to the recovery shell. [16.0.0](CHANGELOG.md#1600-sysctlprobe) read both CPU values with a private `sysctl`. [17.0.0](CHANGELOG.md#1700-optionprobe) reached the `fsck` option parser with no device argument. | The supervisor returned to `SaharaG3#` with the root still read-only. |
 | Modified Apple launchd at PID 1, single-user mode | [5.0.0](CHANGELOG.md#500-bootconsole) and [9.0.0](CHANGELOG.md#900-boottrace) reached the keyboard shell. [10.0.0](CHANGELOG.md#1000-bootreturn) printed the wait PID before restarting. [11.0.0](CHANGELOG.md#1100-scalarboot) verified the shell exit and all five sleeps. [12.0.0](CHANGELOG.md#1200-queueboot) registered both events and closed the queue. [13.0.0](CHANGELOG.md#1300-loopbackboot) and [14.0.0](CHANGELOG.md#1400-ipv6boot) read the `lo0` flags through IPv4 and IPv6 sockets respectively. | Each boot ran a separate diagnostic. 14.0.0 held after the flags check. |
 | Modified Apple launchd at PID 1, normal mode | [15.0.0](CHANGELOG.md#1500-verboseboot) accepted the four System arguments and loaded `/s400/launchctl` without a keyboard prompt. | The filesystem check stage ended in a halt before graphical login. |
 
@@ -52,6 +56,8 @@ In the earlier tests below, the Sahara supervisor stays at PID 1. Each of these 
 </details>
 
 ## Explore the source
+
+The [17.0.0 offline model](diagnostics/option1700.py) checks the front-end result, HFS argument layout and the G4 decision to defer the helper. Run the [25 synthetic tests](diagnostics/test_option1700.py) from `diagnostics` with `python3 -m unittest test_option1700`.
 
 The [16.0.0 offline checks](diagnostics/sysctl1600.py) compare PowerPC subtypes, loaded paths, CPU values, exit status and mount listings. Run the [25 synthetic tests](diagnostics/test_sysctl1600.py) from `diagnostics` with `python3 -m unittest test_sysctl1600`.
 

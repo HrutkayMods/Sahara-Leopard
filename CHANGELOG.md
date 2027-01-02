@@ -2,6 +2,32 @@
 
 The G3 results cover one 800 MHz iBook. G4 preparation and offline testing are recorded separately. Other G3 models remain unverified.
 
+## 17.0.0 OptionProbe
+
+**The private fsck front end passed its invalid-option test on the 800 MHz iBook G3.** The G4 staged only `/s1700/c.sh` and `/s1700/fsck`. The recovery supervisor remained at PID 1. The iBook ran the test in shell PID 2 with a read-only root.
+
+| Observation | Result |
+| --- | --- |
+| Loader | `/s1700/fsck` plus `libgcc_s.1.dylib`, `libSystem.B.dylib` and `libmathCommon.A.dylib` from `/SaharaCompat07/patched` |
+| Deliberately invalid option | `/s1700/fsck: illegal option -- Z` followed by `fsck: ? option?` |
+| Exit and recovery | Expected status `8`, unchanged read-only mounts, `S1700 END. Front only.` and return to `SaharaG3#` |
+
+The G4 saw twelve calls to an internal routine at `0x2460c` in the HFS usage path before a call to exit with argument 1. The scanner could not verify the routine’s effects, so it omitted `fsck_hfs`. No device was supplied and no volume was checked. The test does not identify the image rejected during 15.0.0. Kernel code-signing notices appeared during the completed run.
+
+The private package passed 631 offline tests. The [public model](diagnostics/option1700.py) has [25 tests](diagnostics/test_option1700.py). The next step is to trace the HFS output routine on the G4.
+
+## 16.7.5 HelperArgs
+
+The G4 modeled HFS arguments with a symbolic device. The front end omits the option buffer at lengths zero and one and includes it at lengths two through seven. The model checked all 256 normal exits and seven other wait samples at the intermediate store at `0x5140`. Later code can change the result. Both option lists exclude `Z`. The startup template contains `fsck`, `-p` and `-fy`. Those strings alone cannot identify the commands used during 15.0.0.
+
+## 16.5.0 ExecMap
+
+In the G4 listing, the path formatted at `0x50c4` and the path passed to `execv` at `0x5118` share the same stack buffer. With HFS as the filesystem type, the template gives `/sbin/fsck_hfs`. Changing PATH alone would leave that absolute path unchanged.
+
+## 16.2.5 FsckMap
+
+The G4 verified both installed 16.0.0 files and inspected the stock PPC32 slices of `fsck` and `fsck_hfs`. It found direct sites for option parsing in both images and for `vfork`, `execv` and `waitpid` in the front end. Neither program ran during these three G4 scans.
+
 ## 16.0.0 SysctlProbe
 
 **The 800 MHz iBook G3 ran a private copy of Leopard’s `sysctl` under the restored Sahara supervisor.** The photograph shows shell PID 2 under PID 1, a read-only root and the following results.

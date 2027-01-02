@@ -4,10 +4,10 @@ This is the compact handoff record for resuming work across conversations. Read 
 
 ## Current checkpoint
 
-- **[16.0.0 SysctlProbe](CHANGELOG.md#1600-sysctlprobe) passed on the iBook.** The restored supervisor ran the private helper under shell PID 2. Its three libraries loaded from SaharaCompat07, CPU values were 18 and 9, status was 0, and the read-only root check passed. The shell prompt returned. No PID 1 switch or restore was needed. Private `Sahara1600.zip` SHA-256 `71e919867efe2a10d1f04203a11c04f2b7005edbdaa016870467763ade09e279`, 530 offline tests. Keep `/s1600` as the supervised control.
-- **G4 evidence.** 15.2.5, 15.5.0-r2 and 15.7.5 confirmed the loader row and the mount control. Keep the tuple compatibility fix. Private sysctl PPC32 SHA-256 `7efb6a36102a6a66a776c06a6d3193e0edfc795e8e91486d568ca3017ee593a9`. Stock libSystem remains a candidate when the Sahara path is absent.
+- **[17.0.0 OptionProbe](CHANGELOG.md#1700-optionprobe) passed on the iBook, front end only.** Private `/s1700/fsck` loaded the three Sahara libraries and rejected `-Z` with status 8. No device argument. Mount checks passed and the shell returned. The G4 verified the supervisor and installed only `c.sh` and `fsck` in `/s1700`. No restore required. Keep `/s1600` and `/s1700` as controls.
+- **Reproduction.** Private `Sahara1700.zip` SHA-256 `16f2f919091732804c31d0f1c4e34e59496040a991215a1f71539b8941fbc4c4`, 631 offline tests. Private front-end SHA-256 `237854a4832e1c879c7d58ac2576ea4bb81f15698422908c730b4001adbb6f67`. See the [G4 results](CHANGELOG.md#1675-helperargs) and [offline model](diagnostics/option1700.py).
+- **Next G4 check.** 17.2.5 HfsOutput is pending. Trace the internal output routine at `0x2460c` before attempting the deferred HFS usage path. Keep both tools inactive during analysis. Verify disk health independently before another normal boot.
 - **Normal startup remains unresolved.** [15.0.0](CHANGELOG.md#1500-verboseboot) halted after subtype errors and `fsck failed!`. The G4 confirmed restoration. Keep 14.0.0 as the single-user IPv6 control and 11.0.0 as the scalar control. Preserve the offline backup, Desktop recovery copy and original 5.1.0 helper.
-- **Next G4 check.** 16.2.5 FsckMap is pending. Inspect the two filesystem tools without running them. Verify disk health independently before another normal boot.
 
 ## Project purpose and test architecture
 
@@ -25,7 +25,7 @@ The standalone Sahara console supervisor currently provides the known recovery b
 ## Development and publication rules
 
 - Pause only when the next row or live output group would exceed 46 lines. Count wrapped rows, child output and expected warnings. Avoid forced stops between phases.
-- Publish GitHub updates only after a hardware-confirmed major version (X.0.0). Include intermediate results in that update. The next publication after 16.0.0 is 17.0.0.
+- Publish GitHub updates only after a hardware-confirmed major version (X.0.0). Include intermediate results in that update. The next publication after 17.0.0 is 18.0.0.
 - After confirmed 6.0.0, target 25 offline development tests/iterations between real G3 hardware checkpoints, unless an experiment needs earlier targeted hardware verification. Track actual individual test counts separately from the number of development steps.
 - Keep the project public, preserve the existing README credits, and keep the published source free of Apple executables, OS images and raw memory dumps.
 - Keep the checkpoint package README first, include copy/paste commands, preserve short stage directories and check commands (`s<number>`, `c.sh`, `c`) and simple y/n prompts where applicable.

@@ -88,9 +88,13 @@ The G4 confirmed the restored supervisor with `S1500 STATUS BASELINE`. Keep the 
 
 The G4 [identified the subtype mismatch](CHANGELOG.md#1550-subtypecheck) and [verified the mount comparison](CHANGELOG.md#1575-slicematch). The iBook then [ran a private sysctl](CHANGELOG.md#1600-sysctlprobe) with the three expected libraries and returned CPU values 18 and 9. The settings loop in normal startup remains untested with the private helper.
 
-1. Inspect how the stock `fsck` front end selects a filesystem helper. Map option handling, device access and child launch sites on the G4 before running a checker on the iBook.
+## 17.0.0 filesystem tool startup
+
+The [G4 analysis](CHANGELOG.md#1675-helperargs) traced the absolute HFS path and argument layout. [17.0.0](CHANGELOG.md#1700-optionprobe) confirmed that a private `fsck` can load on the iBook and reject an invalid option. The HFS helper remains untested.
+
+1. Trace the twelve calls to `0x2460c` from the HFS usage routine on the G4. Check for logging, file access and unresolved transfers before deciding whether to run a no-device test.
 2. Verify the test volume independently before another normal startup. Preserve the filesystem check and the recovery path.
-3. Test the helper paths separately under the supervisor. Check which libraries the normal startup child actually inherits before attributing the 15.0.0 halt to a single file.
+3. Establish which libraries and executables the normal startup child actually uses before attributing the 15.0.0 halt to one file.
 
 The cause of the 1.70 reboot also remains unresolved.
 
